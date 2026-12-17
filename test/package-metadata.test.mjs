@@ -26,7 +26,9 @@ test('package metadata publishes the installable unscoped bundle with cross-file
     '@deepseek-ai/dsh-tools': '>=0.3.0-rc.1 <0.4.0-0'
   })
   assert.ok(pkg.scripts['pack:tgz']?.includes('npm pack --pack-destination dist'))
-  assert.deepEqual(pkg.dsh, { bundle: { patch: './cordis.patch.yml' } })
+  assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
+  assert.ok(typeof pkg.dsh?.bundle?.title === 'string' && pkg.dsh.bundle.title.length > 0)
+  assert.ok(typeof pkg.dsh?.bundle?.description === 'string' && pkg.dsh.bundle.description.length > 0)
   assert.ok(pkg.files.includes('cordis.patch.yml'))
   assert.match(bundlePatch, /name: 'dsh-mcp-lazy'/)
   assert.match(readme, new RegExp(`当前版本：\`${pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``))
