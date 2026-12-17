@@ -154,7 +154,7 @@ test('a managed server wins a passive name and activates before revealing', asyn
     getCatalog: () => []
   }
   assert.deepEqual(getRouterEntryStatus(host.adapter, passiveEntry), { available: true, kind: 'managed' })
-  host.definitions.set('mcp__same__managed', { ...publishedDefinition })
+  host.definitions.set('mcp__same__managed', { ...publishedDefinition, description: 'foreign collision' })
   assert.deepEqual(getRouterEntryStatus(host.adapter, passiveEntry), { available: true, kind: 'collision' })
   host.definitions.set('mcp__same__managed', publishedDefinition)
 

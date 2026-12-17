@@ -51,7 +51,7 @@ test('universal adapter projects global schemas and scoped restrictions', () => 
 })
 
 for (const [name, options, missing] of [
-  ['tools.schemas', { schemas: false }, 'ctx.tools.schemas'],
+  ['tools.getAll/schemas', { schemas: false }, 'ctx.tools.getAll'],
   ['tools.get', { get: false }, 'ctx.tools.get']
 ]) {
   test(`universal adapter reports missing ${name} without weakening base support`, () => {

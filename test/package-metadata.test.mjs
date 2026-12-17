@@ -5,19 +5,31 @@ import test from 'node:test'
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'))
 const bundlePatch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
+const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8')
 
-test('package metadata publishes the installable bundle from the npm owner scope', () => {
-  assert.equal(pkg.name, '@yilinxiao/dsh-mcp-lazy')
-  assert.equal(pkg.version, '0.5.1')
-  assert.equal(lock.version, '0.5.1')
-  assert.equal(lock.packages[''].version, '0.5.1')
-  assert.equal(pkg.repository.url, 'git+https://github.com/leaforbook/dsh-mcp-lazy.git')
-  assert.equal(pkg.homepage, 'https://github.com/leaforbook/dsh-mcp-lazy#readme')
-  assert.equal(pkg.bugs.url, 'https://github.com/leaforbook/dsh-mcp-lazy/issues')
-  assert.deepEqual(pkg.publishConfig, { access: 'public' })
+test('package metadata publishes the installable unscoped bundle with cross-file consistency', () => {
+  assert.equal(pkg.name, 'dsh-mcp-lazy')
+  assert.equal(lock.name, 'dsh-mcp-lazy')
+  assert.equal(lock.packages[''].name, 'dsh-mcp-lazy')
+  assert.equal(lock.version, pkg.version)
+  assert.equal(lock.packages[''].version, pkg.version)
+  assert.equal(pkg.repository.url, 'git+https://github.com/liuwenjie74/dsh-mcp-lazy.git')
+  assert.equal(pkg.homepage, 'https://github.com/liuwenjie74/dsh-mcp-lazy#readme')
+  assert.equal(pkg.bugs.url, 'https://github.com/liuwenjie74/dsh-mcp-lazy/issues')
+  assert.equal(pkg.publishConfig, undefined)
+  assert.deepEqual(pkg.engines, {
+    node: '^24.22.3 || >=26.13.1',
+    dsh: '>=0.3.0-rc.1 <0.4.0-0'
+  })
+  assert.deepEqual(pkg.peerDependencies, {
+    '@deepseek-ai/dsh-subprocess': '>=0.3.0-rc.1 <0.4.0-0',
+    '@deepseek-ai/dsh-tools': '>=0.3.0-rc.1 <0.4.0-0'
+  })
+  assert.ok(pkg.scripts['pack:tgz']?.includes('npm pack --pack-destination dist'))
   assert.deepEqual(pkg.dsh, { bundle: { patch: './cordis.patch.yml' } })
   assert.ok(pkg.files.includes('cordis.patch.yml'))
-  assert.match(bundlePatch, /name: '@yilinxiao\/dsh-mcp-lazy'/)
+  assert.match(bundlePatch, /name: 'dsh-mcp-lazy'/)
+  assert.match(readme, new RegExp(`当前版本：\`${pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``))
 })
 
 test('package discovery metadata exposes the MCP token-saving use case', () => {

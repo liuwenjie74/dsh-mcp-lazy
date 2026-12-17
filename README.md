@@ -1,10 +1,10 @@
-# DSH MCP Lazy（@yilinxiao/dsh-mcp-lazy）
+# DSH MCP Lazy（dsh-mcp-lazy）
 
 这是一个给 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 使用的插件。
 
 一句话说明它的用途：**MCP 装得越多，模型每轮都要读取的工具说明就越多；这个插件会先把暂时用不到的工具说明藏起来，需要时再加载，从而减少 Token 消耗。**
 
-当前版本：`0.5.1`
+当前版本：`0.6.0`
 
 ## 它解决了什么问题
 
@@ -24,12 +24,12 @@
 ## 安装
 
 ```sh
-dsh plugin --profile web add @yilinxiao/dsh-mcp-lazy
+dsh plugin --profile web add dsh-mcp-lazy
 ```
 
 安装后重启 DSH 即可。插件会自动发现已经安装的兼容 MCP，不需要逐个填写 MCP 地址、请求头或密钥。
 
-源码和版本记录在 [GitHub](https://github.com/leaforbook/dsh-mcp-lazy)。
+源码和版本记录在 [GitHub](https://github.com/liuwenjie74/dsh-mcp-lazy)。
 
 ## 装完以后怎么用
 
@@ -46,7 +46,7 @@ dsh plugin --profile web add @yilinxiao/dsh-mcp-lazy
 ```yaml
 - insert:
     - id: mcp-lazy-manager
-      name: '@yilinxiao/dsh-mcp-lazy'
+      name: 'dsh-mcp-lazy'
       config:
         mode: manager
 ```
@@ -127,7 +127,7 @@ dsh plugin --profile web add @yilinxiao/dsh-mcp-lazy
 ```yaml
 - insert:
     - id: mcp-lazy
-      name: '@yilinxiao/dsh-mcp-lazy'
+      name: 'dsh-mcp-lazy'
       config:
         transport: stdio
         serverName: filesystem
@@ -143,7 +143,7 @@ dsh plugin --profile web add @yilinxiao/dsh-mcp-lazy
         routingHints: [文件, 目录]
 
     - id: mcp-lazy
-      name: '@yilinxiao/dsh-mcp-lazy'
+      name: 'dsh-mcp-lazy'
       config:
         transport: streamable-http
         serverName: remote-api
@@ -187,7 +187,7 @@ dsh plugin --profile web add @yilinxiao/dsh-mcp-lazy
 
 ## 兼容性
 
-已经测试的 DSH 版本：`0.1.0-rc.6、0.1.0-rc.7 和 0.1.0-rc.8`。
+已经测试的 DSH 版本：`0.3.0-rc.1` 和 `0.3.0-rc.3`。
 
 插件实际通过 DSH 是否提供所需能力来决定能否启用，而不是只看版本号。如果缺少工具目录读取、工具查询或按会话隐藏工具等能力，插件不会施加全局限制。
 
@@ -218,7 +218,7 @@ npm ci --legacy-peer-deps --ignore-scripts
 npm test
 ```
 
-测试覆盖自动接管、会话隔离、动态工具目录、安全放行、原 MCP 执行器保留、显式 server 生命周期，以及真实 stdio MCP 的分页、调用和目录变化通知。CI 还会测试 DSH rc.6、rc.7 和 rc.8。
+测试覆盖自动接管、会话隔离、动态工具目录、安全放行、原 MCP 执行器保留、显式 server 生命周期，以及真实 stdio MCP 的分页、调用和目录变化通知。CI 还会测试 DSH 0.3.0-rc.1 和 0.3.0-rc.3。
 
 ## 许可证
 

@@ -252,7 +252,7 @@ function configurationDefaults() {
     assert.equal(normalized.warmIdleMs, 300000)
     assert.deepEqual(normalized.routingHints, [])
   }
-  assert.deepEqual(manager, { mode: 'manager' })
+  assert.deepEqual(manager, { mode: 'manager', excludeServers: [] })
 }
 
 async function universalManagerLifecycle() {
@@ -265,6 +265,7 @@ async function universalManagerLifecycle() {
   await apply(context, config(stateFile, {
     serverName: 'managed-fixture',
     args: [fixture, stateFile, '0', '0'],
+    releaseOnTurnEnd: true,
     routingHints: ['managed fixture']
   }))
 
