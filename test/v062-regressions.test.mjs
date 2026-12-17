@@ -382,7 +382,7 @@ test('medium #7: normalizeInputSchema adds object type for properties-only schem
       anyOf: [{ $schema: 'sub-schema', type: 'object' }]
     });
 
-    assert.equal(normalized.type, 'object');
+    assert.equal(normalized.type, undefined);
     assert.equal(normalized.$schema, undefined);
     assert.equal(normalized.$id, undefined);
     assert.equal(normalized.$comment, undefined);
@@ -393,6 +393,13 @@ test('medium #7: normalizeInputSchema adds object type for properties-only schem
     assert.equal(normalized.properties.nested.properties.leaf.$comment, undefined);
     assert.equal(normalized.properties.arr.items.$id, undefined);
     assert.equal(normalized.anyOf[0].$schema, undefined);
+
+    const propsOnly = normalizeInputSchema({
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      properties: { name: { type: 'string' } }
+    });
+    assert.equal(propsOnly.type, 'object');
+    assert.equal(propsOnly.$schema, undefined);
 
     const cyclic = { properties: {} };
     cyclic.$schema = 'cyclic';

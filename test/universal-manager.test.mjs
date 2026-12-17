@@ -575,7 +575,7 @@ test('transient exact-definition verification failure returns a disposer and lea
     getToolFactory({ name }) {
       if (name !== 'mcp__same__managed') return undefined
       payloadReads += 1
-      if (payloadReads === 2) return new Error('transient exact-definition read failed')
+      if (payloadReads === 2 || payloadReads === 3) return new Error('transient exact-definition read failed')
     }
   })
   const adapter = createDshAdapter(host.ctx)

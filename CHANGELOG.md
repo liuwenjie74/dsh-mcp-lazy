@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3
+
+- **高危并发与状态机修复**：`registerRouterCompatibleTool` 注册与销毁受管工具时同步维持 `publishedTools` 与宿主状态一致（失败按原定义或清理恢复并安全通知 `notifyRouterState`），消除同步 `collision` 窗口导致清空活跃 Agent 已选与常驻服务器的问题；`createConnectedClient` 失败清理前先清空 `client.onclose` 并在 `activateResult` 内以 `activationSettled` 阻断前序连接的迟到 `onClose` 覆写共享 `connectingClient`；`replaceRestriction` 的 `finally` 块捕获 `hasExternalToolsChanged` 异常并放行 `TOOL_REGISTRY_UNAVAILABLE` 暂态，避免误触发 `failOpen()`。
+- **契约对齐、缓存精度与路由容错**：修正 `package.json` 的 `exports` 为 `"./locale/*.json": "./locale/*.json"` 并新增 `locale/zh.json`；`mcp-catalog.js` 将参数缓存门控升级为带 `WeakSet` 环保护的 `isDeeplyFrozen()` 防浅冻结嵌套脏读；显式受管服务器命中 `excludeServers` 或缺省 `exec.agent` 时不再误触 `failOpen()`；保温重激活失败按快照回滚新增用户并在无需求时重启 `warmTimer`。
+- **Schema 清洗、脱敏加固与性能优化**：`cleanSchemaNode` 跳过 `default`/`const`/`enum`/`examples`/`required` 等数据关键字，补充 `patternProperties`/`dependentSchemas` 识别并避免与 `anyOf`/`oneOf` 冲突注入 `type: 'object'`；`redact.js` 二次过滤过短/平凡 `bearer` 令牌，覆盖转义 JSON 引号、单行 `Cookie` 边界及多参数 `Digest`/`AWS4` 认证头；`extractQueryTokens` 对单字符拉丁/数字降权；`universal-manager.js` 支持多 owner 卸载重算 `excludeServers` 并集，并将 `suppressToolsChange` 提升到 `refreshRestrictions` 外层结合 `knownTools` 引用检测。
+
 ## 0.6.2
 
 - **高危崩溃与状态机修复**：移除共享路由工具上非法的字符串 `guidance`（DSH 0.3.0 `ToolGuidance` 要求对象结构），将其合并至路由工具与参数 `description`；修复 `server-runtime.js` 在 `tools/list` 发现阶段取消导致的子进程泄漏、并发加入方未记录与首次发现失败幽灵重连问题；`dsh-adapter.js` `getAll()` 直出原始定义引用且 `mcp-catalog.js` 仅对不可变 `parameters` 启用 `WeakMap` 缓存，恢复缓存命中并消除可变参数脏读。

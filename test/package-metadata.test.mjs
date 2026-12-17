@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 
+const require = createRequire(import.meta.url)
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'))
 const bundlePatch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8')
 const localeEn = JSON.parse(await readFile(new URL('../locale/en.json', import.meta.url), 'utf8'))
-const localeZh = JSON.parse(await readFile(new URL('../locale/zh-CN.json', import.meta.url), 'utf8'))
+const localeZh = JSON.parse(await readFile(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+const localeZhCn = JSON.parse(await readFile(new URL('../locale/zh-CN.json', import.meta.url), 'utf8'))
 
 test('package metadata publishes the installable unscoped bundle with cross-file consistency', () => {
   assert.equal(pkg.name, 'dsh-mcp-lazy')
@@ -28,15 +31,19 @@ test('package metadata publishes the installable unscoped bundle with cross-file
     '@deepseek-ai/dsh-tools': '>=0.3.0-rc.1 <0.4.0-0'
   })
   assert.ok(pkg.scripts['pack:tgz']?.includes('npm pack --pack-destination dist'))
-  assert.equal(pkg.exports['./locale/*'], './locale/*.json')
+  assert.equal(pkg.exports['./locale/*.json'], './locale/*.json')
   assert.ok(pkg.files.includes('locale'))
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh?.bundle?.title, undefined)
   assert.equal(pkg.dsh?.bundle?.description, undefined)
-  for (const locale of [localeEn, localeZh]) {
+  for (const locale of [localeEn, localeZh, localeZhCn]) {
     assert.ok(typeof locale?.meta?.title === 'string' && locale.meta.title.length > 0)
     assert.ok(typeof locale?.meta?.description === 'string' && locale.meta.description.length > 0)
   }
+  assert.deepEqual(localeZh, localeZhCn)
+  assert.deepEqual(require(require.resolve('dsh-mcp-lazy/locale/en.json')), localeEn)
+  assert.deepEqual(require(require.resolve('dsh-mcp-lazy/locale/zh.json')), localeZh)
+  assert.deepEqual(require(require.resolve('dsh-mcp-lazy/locale/zh-CN.json')), localeZhCn)
   assert.ok(pkg.files.includes('cordis.patch.yml'))
   assert.match(bundlePatch, /name: 'dsh-mcp-lazy'/)
   assert.match(readme, new RegExp(`当前版本：\`${pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``))
