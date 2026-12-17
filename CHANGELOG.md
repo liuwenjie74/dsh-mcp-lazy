@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4
+
+- **脱敏正则尾项补齐**：`lib/redact.js` 为 `Authorization` / `Proxy-Authorization` / `X-API-Key` 的 `key=value` 参数值支持分号分隔的 header 名列表（`(?:;[A-Za-z0-9_-]+)*`），修复 AWS SigV4 `SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=...` 后续签名参数漏脱，同时保留 `; X-Next: ok` 与 `; status=403` 等分号后无关字段；双引号/单引号单反斜杠转义 JSON 规则改为 `(?:\\\\|\\[^"\\]|[^"\\])*` 与 `(?:\\\\|\\[^'\\]|[^'\\])*`，覆盖 `\t` / `\n` / `\uXXXX` 且不越过闭合转义引号。
+- **状态顺序与性能收敛**：`lib/universal-manager.js` 的 `reveal()` 将受管未纳管/排除服务器早退移至 `agentRecord` 惰性纳管及 `bypassUntilTurnEnd` 检查之前，避免旁路或受限会话路由 `excludeServers` 受管服务器误抛错；`lib/tool-router.js` 在 `registerRouterCompatibleTool` 的 `notifyRouterState` 异常回滚中先执行 `disposeOrphan` 再按清理结果恢复 provenance 并通知状态变化，同时携带 `{ source: 'managed-tool' }` 供 `universal-manager.js` 校验 `hasExternalToolsChanged` 跳过真实宿主下的冗余 `refreshRestrictions`。
+
 ## 0.6.3
 
 - **高危并发与状态机修复**：`registerRouterCompatibleTool` 注册与销毁受管工具时同步维持 `publishedTools` 与宿主状态一致（失败按原定义或清理恢复并安全通知 `notifyRouterState`），消除同步 `collision` 窗口导致清空活跃 Agent 已选与常驻服务器的问题；`createConnectedClient` 失败清理前先清空 `client.onclose` 并在 `activateResult` 内以 `activationSettled` 阻断前序连接的迟到 `onClose` 覆写共享 `connectingClient`；`replaceRestriction` 的 `finally` 块捕获 `hasExternalToolsChanged` 异常并放行 `TOOL_REGISTRY_UNAVAILABLE` 暂态，避免误触发 `failOpen()`。
