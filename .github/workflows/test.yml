@@ -31,7 +31,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --legacy-peer-deps --ignore-scripts
-      - run: npm install --no-save --ignore-scripts @deepseek-ai/dsh@${{ matrix.dsh-version }} @deepseek-ai/dsh-tools@${{ matrix.dsh-version }} @deepseek-ai/dsh-tool-registry-native@${{ matrix.dsh-version }} @deepseek-ai/dsh-subprocess@${{ matrix.dsh-version }} @deepseek-ai/cordis
+      - run: npm install --no-save --ignore-scripts @deepseek-ai/dsh@${{ matrix.dsh-version }} @deepseek-ai/dsh-tools@${{ matrix.dsh-version }} @deepseek-ai/dsh-tool-registry-native@${{ matrix.dsh-version }} @deepseek-ai/dsh-tool-registry-ptc@${{ matrix.dsh-version }} @deepseek-ai/dsh-system-prompt@${{ matrix.dsh-version }} @deepseek-ai/dsh-subprocess@${{ matrix.dsh-version }} @deepseek-ai/cordis
       - run: node --test test/dsh-version-compat.test.mjs
         env:
           DSH_COMPAT_VERSION: ${{ matrix.dsh-version }}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  ROUTER_TOOL_DESCRIPTION,
   ROUTER_TOOL_NAME,
   getRouterEntryStatus,
   registerRouterCompatibleTool,
@@ -57,7 +58,7 @@ function throwingRegistryAdapter(identity, {
             throw new Error('tool disposer failed')
           }
           if (definitions.get(definition.name) === definition) definitions.delete(definition.name)
-          if (definition.description === '搜索并激活最匹配的 MCP 服务器。' && throwSharedDisposeOnce) {
+          if (definition.description === ROUTER_TOOL_DESCRIPTION && throwSharedDisposeOnce) {
             throwSharedDisposeOnce = false
             throw new Error('shared disposer failed')
           }
@@ -624,7 +625,7 @@ function fiberRegistryAdapter(identity, fiberName, state, {
         if (state.definitions.get(definition.name)?.definition === definition) {
           state.definitions.delete(definition.name)
         }
-        if (definition.description === '搜索并激活最匹配的 MCP 服务器。' && throwSharedDisposeOnce) {
+        if (definition.description === ROUTER_TOOL_DESCRIPTION && throwSharedDisposeOnce) {
           throwSharedDisposeOnce = false
           throw new Error(`${fiberName} shared disposer failed`)
         }
@@ -785,7 +786,7 @@ test('removing the shared-router owner transfers publication despite its throwin
   assert.equal(state.definitions.get(ROUTER_TOOL_NAME).fiberName, 'second')
   assert.doesNotThrow(() => unregisterFirst())
   assert.equal(
-    state.disposals.filter(([fiber, description]) => fiber === 'first' && description === '搜索并激活最匹配的 MCP 服务器。').length,
+    state.disposals.filter(([fiber, description]) => fiber === 'first' && description === ROUTER_TOOL_DESCRIPTION).length,
     1
   )
 
@@ -806,7 +807,7 @@ test('removing a native collision owner restores the shared router through a sur
   assert.equal(state.definitions.get(ROUTER_TOOL_NAME).definition.description, 'native collision tool')
   assert.throws(() => unregisterFirst(), /first native disposer failed/)
   assert.equal(state.definitions.get(ROUTER_TOOL_NAME).fiberName, 'second')
-  assert.equal(state.definitions.get(ROUTER_TOOL_NAME).definition.description, '搜索并激活最匹配的 MCP 服务器。')
+  assert.equal(state.definitions.get(ROUTER_TOOL_NAME).definition.description, ROUTER_TOOL_DESCRIPTION)
 
   assert.doesNotThrow(() => disposeNative())
   assert.equal(

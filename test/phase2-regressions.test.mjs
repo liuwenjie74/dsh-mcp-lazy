@@ -56,7 +56,7 @@ test('router-scoring supports CJK 2-gram, bidirectional routingHints, and descri
   )
 })
 
-test('router tool definition exposes DSH 0.3.0 guidance and next-step hint on activation', async () => {
+test('router tool definition avoids invalid string guidance and includes next-step hint on activation', async () => {
   const registered = new Map()
   const adapter = {
     supported: true,
@@ -75,7 +75,11 @@ test('router tool definition exposes DSH 0.3.0 guidance and next-step hint on ac
     reveal: async () => '1 个工具已披露'
   })
   const router = registered.get(ROUTER_TOOL_NAME)
-  assert.ok(typeof router.guidance === 'string' && router.guidance.length > 0)
+  assert.equal(router.guidance, undefined)
+  assert.match(router.description, /空 query 可列出当前可用服务器/)
+  assert.match(router.description, /mcp__<serverName>__\* 工具/)
+  assert.match(router.parameters.properties.query.description, /传入空 query 可列出当前可用服务器/)
+  assert.ok(typeof router.parameters.properties.serverName.description === 'string' && router.parameters.properties.serverName.description.length > 0)
   const resp = await router.execute({ query: 'alpha', serverName: 'alpha' }, { agent: {} })
   assert.match(resp.content[0].text, /下一步可直接调用 mcp__alpha__\* 工具/)
   dispose()
@@ -124,6 +128,7 @@ test('universal manager suppresses self tools/change re-entry, logs catalog summ
   const listeners = new Map()
   const logs = []
   let getAllCalls = 0
+  let getCalls = 0
   const emit = (ev, payload) => {
     for (const fn of [...(listeners.get(ev) ?? [])]) fn(payload)
   }
@@ -142,6 +147,7 @@ test('universal manager suppresses self tools/change re-entry, logs catalog summ
         return [...definitions.values()]
       },
       get(name) {
+        getCalls += 1
         return definitions.get(name)
       }
     },
@@ -177,8 +183,10 @@ test('universal manager suppresses self tools/change re-entry, logs catalog summ
     }
   }
   const callsBeforeAgent = getAllCalls
+  const getsBeforeAgent = getCalls
   emit('agent/created', { agent })
-  assert.equal(getAllCalls, callsBeforeAgent)
+  assert.equal(getCalls, getsBeforeAgent)
+  assert.ok(getAllCalls <= callsBeforeAgent + 1)
 
   emit('agent/disposed', { agent })
   // 触发 3 次 reconcile 以达到 retiredAgents 重试上限

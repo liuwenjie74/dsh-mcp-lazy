@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH MCP Lazy",
+    "description": "Lazy-loading and shared Tool Router plugin for DeepSeek Harness: progressively discloses compatible MCP schemas on demand to reduce context bloat and token usage while keeping explicit lazy connections warm."
+  }
+}

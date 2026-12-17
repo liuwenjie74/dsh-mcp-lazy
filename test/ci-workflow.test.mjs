@@ -12,7 +12,7 @@ test('GitHub Actions verifies the promised Node and DSH compatibility matrices',
   assert.match(workflow, /run:\s*npm ci --legacy-peer-deps --ignore-scripts/)
   assert.match(
     workflow,
-    /run:\s*npm install --no-save --ignore-scripts @deepseek-ai\/dsh@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-tools@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-tool-registry-native@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-subprocess@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/cordis/
+    /run:\s*npm install --no-save --ignore-scripts @deepseek-ai\/dsh@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-tools@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-tool-registry-native@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-tool-registry-ptc@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-system-prompt@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/dsh-subprocess@\$\{\{ matrix\.dsh-version \}\} @deepseek-ai\/cordis/
   )
   const dshCompat = workflow.match(/  dsh-compat:\n([\s\S]*)/)?.[1]
   assert.ok(dshCompat, 'dsh-compat job must be present')

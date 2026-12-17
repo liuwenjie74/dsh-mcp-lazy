@@ -84,15 +84,16 @@ async function waitFor(predicate, message, timeoutMs = 1000) {
   assert.fail(`timed out: ${message}`)
 }
 
-test('unexpected close during discovery retries while demand remains', async () => {
+test('unexpected close after initial activation retries while demand remains; cold discovery close does not ghost-reconnect', async () => {
   const adapter = createAdapter()
   const firstDiscovery = deferred()
-  const clients = [createClient('first'), createClient('retry')]
+  const clients = [createClient('cold'), createClient('established'), createClient('retry')]
   const callbacks = []
   let connectionAttempts = 0
   let discoveryAttempts = 0
   const runtime = createServerRuntime(runtimeOptions({
     adapter,
+    reconnectAttempts: 1,
     async createConnectedClient(_signal, handlers) {
       callbacks.push(handlers)
       return clients[connectionAttempts++]
@@ -100,19 +101,29 @@ test('unexpected close during discovery retries while demand remains', async () 
     async discoverDefinitions() {
       discoveryAttempts += 1
       if (discoveryAttempts === 1) return firstDiscovery.promise
+      if (discoveryAttempts === 2) return catalog('initial-tool')
       return catalog('retry-tool')
     }
   }))
 
   try {
-    const activation = runtime.activate({ id: 'active-user' })
-    await waitFor(() => discoveryAttempts === 1, 'first discovery starts')
+    // 1. 首次冷激活还在 tools/list 发现阶段即断线，不应保留需求或触发幽灵重连
+    const coldActivation = runtime.activate({ id: 'cold-user' })
+    await waitFor(() => discoveryAttempts === 1, 'cold discovery starts')
     callbacks[0].onClose(clients[0])
     firstDiscovery.resolve(catalog('discarded-tool'))
-    await activation
+    const coldMessage = await coldActivation
+    assert.match(coldMessage, /失败/)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.equal(connectionAttempts, 1)
+
+    // 2. 完成一次真实激活并发布目录后，后续断线应在需求仍在时自动重连并恢复目录
+    await runtime.activate({ id: 'active-user' })
+    assert.ok(adapter.definitions.has('initial-tool'))
+    callbacks[1].onClose(clients[1])
 
     await waitFor(() => adapter.definitions.has('retry-tool'), 'retry publishes the recovered catalog')
-    assert.equal(connectionAttempts, 2)
+    assert.equal(connectionAttempts, 3)
   } finally {
     await runtime.dispose()
   }

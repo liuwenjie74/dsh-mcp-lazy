@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import { register } from 'node:module'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import test from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { createUniversalDshAdapter } from '../lib/dsh-adapter.js'
 import { buildMcpCatalog } from '../lib/mcp-catalog.js'
@@ -107,10 +109,13 @@ test('redactText and redactError strip credentials, query tokens, auth headers, 
 test('createUniversalDshAdapter prefers getAll and exposes listAgents', () => {
   const host = createFakeHost({ useGetAll: true })
   const agent = host.createAgent('existing')
-  host.ctx.tools.register({ name: 'ordinary', description: 'desc', parameters: { type: 'object' }, extra: 123 })
+  const def = { name: 'ordinary', description: 'desc', parameters: { type: 'object' }, extra: 123 }
+  host.ctx.tools.register(def)
   const adapter = createUniversalDshAdapter(host.ctx)
   assert.equal(adapter.supported, true)
-  assert.deepEqual(adapter.listToolSchemas(), [{ name: 'ordinary', description: 'desc', parameters: { type: 'object' } }])
+  const listed = adapter.listToolSchemas()
+  assert.deepEqual(listed, [def])
+  assert.equal(listed[0], def)
   assert.deepEqual(adapter.listAgents(), [agent])
 })
 
@@ -298,19 +303,35 @@ test('tool-router skips reveal when managed activation fails and supports wrappe
 })
 
 test('apply validates streamable-http url protocol and stdio command', async () => {
-  register(new URL('./fixtures/dsh-peer-loader.mjs', import.meta.url))
-  const { apply } = await import('../lib/index.js')
-  const host = createFakeHost({ useGetAll: true })
-  await assert.rejects(() => apply(host.ctx, {
-    transport: 'streamable-http',
-    serverName: 'badhttp',
-    url: 'ftp://example.com/mcp'
-  }), /unsupported url protocol/)
-
-  await assert.rejects(() => apply(host.ctx, {
-    transport: 'stdio',
-    serverName: 'badstdio',
-    command: '   ',
-    args: []
-  }), /stdio command must be a non-empty string/)
+  const execute = promisify(execFile)
+  const registerLoader = fileURLToPath(new URL('./fixtures/dsh-peer-register.mjs', import.meta.url))
+  const indexUrl = pathToFileURL(fileURLToPath(new URL('../lib/index.js', import.meta.url))).href
+  const script = `
+    import assert from 'node:assert/strict';
+    import { apply } from ${JSON.stringify(indexUrl)};
+    const hostCtx = {
+      tools: { register: () => () => {} },
+      logger: { info() {}, warn() {}, error() {} },
+      on: () => () => {},
+      effect: (fn) => fn()
+    };
+    await assert.rejects(() => apply(hostCtx, {
+      transport: 'streamable-http',
+      serverName: 'badhttp',
+      url: 'ftp://example.com/mcp'
+    }), /unsupported url protocol/);
+    await assert.rejects(() => apply(hostCtx, {
+      transport: 'stdio',
+      serverName: 'badstdio',
+      command: '   ',
+      args: []
+    }), /stdio command must be a non-empty string/);
+    console.log('isolated validation ok');
+  `
+  const { stdout } = await execute(process.execPath, [
+    '--import', pathToFileURL(registerLoader).href,
+    '--input-type=module',
+    '-e', script
+  ], { timeout: 30000 })
+  assert.match(stdout, /isolated validation ok/)
 })

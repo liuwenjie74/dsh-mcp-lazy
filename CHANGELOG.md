@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.2
+
+- **高危崩溃与状态机修复**：移除共享路由工具上非法的字符串 `guidance`（DSH 0.3.0 `ToolGuidance` 要求对象结构），将其合并至路由工具与参数 `description`；修复 `server-runtime.js` 在 `tools/list` 发现阶段取消导致的子进程泄漏、并发加入方未记录与首次发现失败幽灵重连问题；`dsh-adapter.js` `getAll()` 直出原始定义引用且 `mcp-catalog.js` 仅对不可变 `parameters` 启用 `WeakMap` 缓存，恢复缓存命中并消除可变参数脏读。
+- **安全脱敏与路由匹配加固**：`extractHeaderSecrets` 仅提取敏感请求头并过滤短/常见字面量，消除 `HTTP 401` 类误脱敏；`redact.js` 新增 `wss?://userinfo@host`、JSON 引号 Auth/Key/Cookie 头、多分号 `Cookie`/`Set-Cookie` 与 `X-API-Key` 脱敏；`router-scoring.js` 支持中英混排无空格查询词元提取、剥离 `mcp__<serverName>__` 前缀并对工具名累计得分封顶。
+- **并发同步、Schema 清洗与本地化元数据**：`universal-manager.js` 在 `suppressToolsChange` 退出最外层时核对工具名变化避免吞掉外源工具注册，同时冻结共享屏蔽列表并传递浅拷贝；`normalizeInputSchema` 补齐有 `properties` 但缺省 `type` 的 `'object'` 并带 `WeakSet` 环保护递归剥离嵌套 `$schema`/`$id`/`$comment`；新增 `locale/en.json`、`locale/zh-CN.json` 并规范 `package.json` 导出与 `dsh.bundle` 字段，区分常驻服务器激活提示文案。
+- **门禁与测试卫生**：CI `dsh-compat` 补齐真实 `@deepseek-ai/dsh-tool-registry-ptc` 与 `@deepseek-ai/dsh-system-prompt` 校验；`mcp-protocol.test.mjs` 迁移至生产依赖 `@modelcontextprotocol/client` + `@modelcontextprotocol/core` 并补充 `StreamableHTTPClientTransport` 冒烟用例；`reconcileRegistrations` 回滚重注册失败时清理死句柄；隔离全局 `module.register()` 钩子至子进程。
+
 ## 0.6.1
 
 - **路由器中文智能化**：拆分 `lib/router-scoring.js`，支持连续 CJK 2-gram 匹配、双向 `routingHints`、字段分层权重（`serverName > routingHints > toolName > description`）及工具描述总分封顶；零命中或无效 `serverName` 列出可用服务器，补充 `ToolDefinition.guidance` 与下一步调用提示。

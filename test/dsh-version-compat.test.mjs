@@ -20,22 +20,22 @@ function visibleToolNames(agentCtx, scope) {
   return agentCtx.tools.getAll(scope).map((tool) => tool.name).sort()
 }
 
-function createSystemPromptStub() {
-  return {
-    tools: () => () => {},
-    register: () => () => {},
-    section: () => () => {},
-    addSection: () => () => {},
-    getSectionOrder: () => []
-  }
+function mountRealSystemPrompt(ctx, dshSystemPrompt) {
+  ctx.provide('sessionProjections', {
+    register: async () => ({
+      stateOf: () => ({ needsRebuild: false, complete: false, sections: [] })
+    })
+  })
+  return ctx.plugin(dshSystemPrompt.default ?? dshSystemPrompt)
 }
 
-test('plugin integrates with real Cordis + dsh-tools + native registry for the requested DSH version', async (t) => {
+test('plugin integrates with real Cordis + dsh-system-prompt + dsh-tools + native registry for the requested DSH version', async (t) => {
   const expected = process.env.DSH_COMPAT_VERSION
   if (!expected) return t.skip('DSH_COMPAT_VERSION is only set by compatibility CI')
 
   const { Context } = await import('@deepseek-ai/cordis')
   const { createScope, scopeOf } = await import('@deepseek-ai/dsh-scope')
+  const dshSystemPrompt = await import('@deepseek-ai/dsh-system-prompt')
   const dshTools = await import('@deepseek-ai/dsh-tools')
   const nativeRegistry = await import('@deepseek-ai/dsh-tool-registry-native')
   const lazyPlugin = await import('../lib/index.js')
@@ -44,6 +44,8 @@ test('plugin integrates with real Cordis + dsh-tools + native registry for the r
     '@deepseek-ai/dsh',
     '@deepseek-ai/dsh-tools',
     '@deepseek-ai/dsh-tool-registry-native',
+    '@deepseek-ai/dsh-tool-registry-ptc',
+    '@deepseek-ai/dsh-system-prompt',
     '@deepseek-ai/dsh-subprocess'
   ]) {
     assert.equal(require(`${packageName}/package.json`).version, expected, packageName)
@@ -52,7 +54,7 @@ test('plugin integrates with real Cordis + dsh-tools + native registry for the r
   await assert.doesNotReject(() => lazyPlugin.apply({}, undefined))
 
   const ctx = new Context()
-  ctx.provide('systemPrompt', createSystemPromptStub())
+  await mountRealSystemPrompt(ctx, dshSystemPrompt)
   await ctx.plugin(dshTools.default)
   await ctx.plugin(nativeRegistry)
   await ctx.plugin(lazyPlugin, { mode: 'manager' })
@@ -93,15 +95,20 @@ test('plugin integrates with real Cordis + dsh-tools + native registry for the r
   assert.ok(initialVisible.includes('mcp__notion__search'))
   assert.ok(!initialVisible.includes('mcp__passive__echo'))
 
-  // 通过共享路由器披露 passive 服务器
+  // 通过共享路由器披露 passive 服务器，并验证真实 SystemPrompt.assemble() 无崩溃
   const routerTool = ctx.tools.get('mcp__router__search_and_activate')
   assert.ok(routerTool)
+  assert.equal(routerTool.guidance, undefined)
+  assert.match(routerTool.description, /mcp__<serverName>__\* 工具/)
+  await assert.doesNotReject(() => ctx.systemPrompt.assemble({ scope: agentScopeKey }))
+
   const routeResult = await routerTool.execute(
     { query: 'passive', serverName: 'passive' },
     { agent, signal: new AbortController().signal }
   )
   assert.match(routeResult.content[0].text, /passive/)
   assert.ok(visibleToolNames(agentScope.ctx, agentScopeKey).includes('mcp__passive__echo'))
+  await assert.doesNotReject(() => ctx.systemPrompt.assemble({ scope: agentScopeKey }))
 
   // 轮末自动重新隐藏
   ctx.emit('agent/turn-stopping', { agent })
@@ -138,29 +145,25 @@ test('plugin integrates with real Cordis + dsh-tools + native registry for the r
   await ctx.fiber.dispose()
 })
 
-test('plugin remains compatible with real PtcToolRegistry', async (t) => {
+test('plugin remains compatible with real SystemPrompt and PtcToolRegistry', async (t) => {
   const expected = process.env.DSH_COMPAT_VERSION
   if (!expected) return t.skip('DSH_COMPAT_VERSION is only set by compatibility CI')
 
-  let ptcRegistry
-  try {
-    ptcRegistry = await import('@deepseek-ai/dsh-tool-registry-ptc')
-  } catch {
-    return t.skip('@deepseek-ai/dsh-tool-registry-ptc is not installed')
-  }
-
   const { Context } = await import('@deepseek-ai/cordis')
+  const dshSystemPrompt = await import('@deepseek-ai/dsh-system-prompt')
   const dshTools = await import('@deepseek-ai/dsh-tools')
+  const ptcRegistry = await import('@deepseek-ai/dsh-tool-registry-ptc')
   const lazyPlugin = await import('../lib/index.js')
 
   const ctx = new Context()
-  ctx.provide('systemPrompt', createSystemPromptStub())
-  ctx.provide('ptcRuntime', { runCode: async () => ({}), reset: async () => {} })
+  await mountRealSystemPrompt(ctx, dshSystemPrompt)
+  ctx.provide('ptcRuntime', { language: 'typescript', runCode: async () => ({}), reset: async () => {} })
   await ctx.plugin(dshTools.default)
   await ctx.plugin(ptcRegistry)
   await ctx.plugin(lazyPlugin, { mode: 'manager' })
 
   const names = ctx.tools.getAll().map((tool) => tool.name)
   assert.ok(names.includes('run_code'))
+  await assert.doesNotReject(() => ctx.systemPrompt.assemble({}))
   await ctx.fiber.dispose()
 })
