@@ -261,7 +261,9 @@ function configurationDefaults() {
     toolDisclosureLimit: 8,
     disclosurePolicy: 'turn',
     idleTurnsBeforeHide: 0,
-    includeCatalogInRouterDescription: false
+    includeCatalogInRouterDescription: false,
+    minifyPassiveJsonResult: false,
+    maxPassiveResultChars: 0
   })
 }
 

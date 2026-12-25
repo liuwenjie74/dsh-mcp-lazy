@@ -194,3 +194,109 @@ test('plugin remains compatible with real SystemPrompt and PtcToolRegistry', asy
   disposePassive()
   await ctx.fiber.dispose()
 })
+
+test('plugin optimizes passive MCP tool results via real DSH tools/post-execute waterfall', async (t) => {
+  const expected = process.env.DSH_COMPAT_VERSION
+  if (!expected) return t.skip('DSH_COMPAT_VERSION is only set by compatibility CI')
+
+  const { Context } = await import('@deepseek-ai/cordis')
+  const { createScope, scopeOf } = await import('@deepseek-ai/dsh-scope')
+  const dshSystemPrompt = await import('@deepseek-ai/dsh-system-prompt')
+  const dshTools = await import('@deepseek-ai/dsh-tools')
+  const nativeRegistry = await import('@deepseek-ai/dsh-tool-registry-native')
+  const lazyPlugin = await import('../lib/index.js')
+
+  const ctx = new Context()
+  await mountRealSystemPrompt(ctx, dshSystemPrompt)
+  await ctx.plugin(dshTools.default)
+  await ctx.plugin(nativeRegistry)
+  await ctx.plugin(lazyPlugin, {
+    mode: 'manager',
+    minifyPassiveJsonResult: true,
+    maxPassiveResultChars: 160
+  })
+
+  const prettyJson = JSON.stringify({
+    items: Array.from({ length: 4 }, (_, i) => ({ id: i, label: 'value' }))
+  }, null, 2)
+  const expectedMinified = JSON.stringify(JSON.parse(prettyJson))
+  assert.ok(prettyJson.length >= 128)
+  assert.ok(expectedMinified.length <= 160)
+  const hugeText = `${'A'.repeat(120)}${'B'.repeat(200)}${'C'.repeat(120)}`
+  const imageBlock = { type: 'image', mimeType: 'image/png', data: 'abc' }
+
+  const disposers = [
+    ctx.tools.register({
+      name: 'mcp__passive__json',
+      description: 'passive json result',
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      output: textToolOutput(),
+      execute: async () => ({ content: [{ type: 'text', text: prettyJson }, imageBlock] })
+    }),
+    ctx.tools.register({
+      name: 'mcp__passive__big',
+      description: 'passive oversized text result',
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      output: textToolOutput(),
+      execute: async () => ({ content: [{ type: 'text', text: hugeText }] })
+    }),
+    ctx.tools.register({
+      name: 'mcp__passive__fail',
+      description: 'passive error result',
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      output: textToolOutput(),
+      execute: async () => { throw new Error(hugeText) }
+    }),
+    ctx.tools.register({
+      name: 'native_pretty',
+      description: 'non-mcp json result',
+      parameters: { type: 'object', properties: {}, additionalProperties: false },
+      output: textToolOutput(),
+      execute: async () => ({ content: [{ type: 'text', text: prettyJson }] })
+    })
+  ]
+
+  let toolsCtx
+  await ctx.plugin({ inject: ['tools'], apply(scoped) { toolsCtx = scoped } })
+  const agentScope = createScope(toolsCtx, 'agent-post-exec')
+  const agent = { ctx: agentScope.ctx }
+  ctx.emit('agent/created', { agent })
+
+  const routerTool = ctx.tools.get('mcp__router__search_and_activate')
+  await routerTool.execute(
+    { query: 'passive', serverName: 'passive' },
+    { agent, signal: new AbortController().signal }
+  )
+
+  const batch = await ctx.tools.execute({
+    calls: [
+      { id: 'c1', name: 'mcp__passive__json', arguments: '{}' },
+      { id: 'c2', name: 'mcp__passive__big', arguments: '{}' },
+      { id: 'c3', name: 'mcp__passive__fail', arguments: '{}' },
+      { id: 'c4', name: 'native_pretty', arguments: '{}' }
+    ],
+    signal: new AbortController().signal,
+    agent: scopeOf(agentScope.ctx)
+  })
+
+  const [jsonRes, bigRes, failRes, nativeRes] = batch.results.map((entry) => entry.result)
+  assert.equal(jsonRes.isError, false)
+  assert.equal(jsonRes.content[0].text, expectedMinified)
+  assert.deepEqual(jsonRes.content[1], imageBlock)
+
+  assert.equal(bigRes.isError, false)
+  assert.ok(bigRes.content[0].text.length <= 160)
+  assert.match(bigRes.content[0].text, /已省略/)
+
+  assert.equal(failRes.isError, true)
+  assert.match(failRes.content[0].text, /AAAA/)
+  assert.doesNotMatch(failRes.content[0].text, /已省略/)
+
+  assert.equal(nativeRes.isError, false)
+  assert.equal(nativeRes.content[0].text, prettyJson)
+
+  ctx.emit('agent/disposed', { agent })
+  await agentScope.dispose()
+  for (const dispose of disposers) dispose()
+  await ctx.fiber.dispose()
+})

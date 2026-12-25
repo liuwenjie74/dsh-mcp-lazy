@@ -98,7 +98,7 @@ test('v0.7.1-license: pure MITNC-1.0 without removed upstream files and SPDX on 
   await assert.rejects(() => access(new URL('../NOTICE', import.meta.url)))
 
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.equal(pkg.version, '0.7.1')
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
   assert.equal(pkg.license, 'SEE LICENSE IN LICENSE')
   assert.deepEqual(pkg.files, ['lib', 'locale', 'LICENSE', 'cordis.patch.yml'])
 
@@ -192,6 +192,7 @@ test('v0.7.1-kvcache: session-append accumulates across turns and idleTurnsBefor
   const h1 = createHost()
   h1.ctx.tools.register({ name: 'mcp__alpha__a', description: 'alpha tool', parameters: { type: 'object' } })
   h1.ctx.tools.register({ name: 'mcp__beta__b', description: 'beta tool', parameters: { type: 'object' } })
+  h1.ctx.tools.register({ name: 'mcp__gamma__g', description: 'gamma tool', parameters: { type: 'object' } })
   const d1 = installUniversalManager(createUniversalDshAdapter(h1.ctx), { disclosurePolicy: 'session-append' })
   const a1 = h1.createAgent('append')
   h1.emit('agent/created', { agent: a1 })
@@ -203,9 +204,11 @@ test('v0.7.1-kvcache: session-append accumulates across turns and idleTurnsBefor
 
   h1.emit('agent/turn-stopping', { agent: a1 })
   assert.deepEqual(a1.visibleNames(), ['mcp__alpha__a', 'mcp__beta__b', ROUTER_TOOL_NAME].sort())
+  assert.ok(!a1.visibleNames().includes('mcp__gamma__g'))
 
+  // 会话销毁后应真正解除对未披露服务器 gamma 的限制
   h1.emit('agent/disposed', { agent: a1 })
-  assert.deepEqual(a1.visibleNames(), ['mcp__alpha__a', 'mcp__beta__b', ROUTER_TOOL_NAME].sort())
+  assert.deepEqual(a1.visibleNames(), ['mcp__alpha__a', 'mcp__beta__b', 'mcp__gamma__g', ROUTER_TOOL_NAME].sort())
   d1()
 
   // idleTurnsBeforeHide = 2
@@ -306,12 +309,13 @@ test('v0.7.1-schema-result: compactSchema, minifyJsonResult, and maxResultChars 
     const badJson = '{' + ' '.repeat(140) + 'not-json}';
     assert.equal(optimizeResultText(badJson), badJson);
 
-    // maxResultChars 保留前 70% + 后 20% 并提示省略字符数
+    // maxResultChars 将省略标记计入总预算（严格 <= 100）并按 7:2 保留头尾
     const longText = 'H'.repeat(100) + 'M'.repeat(200) + 'T'.repeat(100);
     const truncated = optimizeResultText(longText, { minifyJsonResult: false, maxResultChars: 100 });
-    assert.ok(truncated.startsWith('H'.repeat(70)));
-    assert.ok(truncated.endsWith('T'.repeat(20)));
-    assert.match(truncated, /已省略 310 个字符/);
+    assert.ok(truncated.length <= 100);
+    assert.ok(truncated.startsWith('H'.repeat(59)));
+    assert.ok(truncated.endsWith('T'.repeat(18)));
+    assert.match(truncated, /已省略 323 个字符/);
     console.log('schema-result ok');
   `)
   assert.match(stdout, /schema-result ok/)

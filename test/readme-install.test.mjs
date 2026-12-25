@@ -40,7 +40,10 @@ test('README explains universal takeover boundaries and safe opt-out', () => {
     'idleTurnsBeforeHide',
     'compactSchema',
     'minifyJsonResult',
-    'maxResultChars'
+    'maxResultChars',
+    'minifyPassiveJsonResult',
+    'maxPassiveResultChars',
+    'releaseOnTurnEnd: false'
   ]) assert.match(readme, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   assert.match(readme, /\| 显式 `dsh-mcp-lazy` server \|/)
   assert.match(readme, /\| 通过兼容性准入的其他 DSH MCP \|/)

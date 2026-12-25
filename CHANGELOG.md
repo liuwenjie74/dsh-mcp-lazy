@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.2
+
+- **被动 MCP 结果瘦身（`tools/post-execute`）**：抽取纯函数模块 `lib/result-optimizer.js`（供 `lib/index.js` 与 `lib/universal-manager.js` 共用，保留 `lib/index.js` 的 `optimizeResultText` 重导出）；`ManagerConfig` 新增默认关闭的 `minifyPassiveJsonResult` 与 `maxPassiveResultChars`，开启后通过 DSH 原生 `tools/post-execute` waterfall 钩子无损压缩/截断已纳管 MCP 的文本块（保留非文本块与 `structuredContent`，跳过错误结果与非纳管工具，全程 `try/catch` fail-open）。
+- **状态机、KV Cache 与路由同步修复**：
+  - `[H-1]` `getRevealedToolNames()` 在服务器被 `excludeServers` 排除、未纳入 `routable`、`autoActivate: true`，或已整服选中（`selectedToolsByServer` 无记录）时返回全量哨兵 `'all'`，消除增量收齐/全量披露/直通服务器反向误报“其余未披露工具”。
+  - `[H-2]` `onTurnStopping()` 在 `session-append` 分支中若本轮曾触发 `failOpen`，则在轮末重新调用 `replaceRestriction()` 恢复会话屏蔽集；`reveal()` 在 `session-append` 下强制增量合并防止同服重路由收缩击穿 KV Cache；controller 暴露 `getDisclosurePolicy()` 与 `getIdleTurnsBeforeHide()`，供 `tool-router.js` 生成准确 `nextHint` 文案。
+  - `[H-3]` `failOpen()` 与 `onTurnStopping()`（`idleTurnsBeforeHide === 0` 分支）遍历清理全部非 `persistentSelectedServers` 的 `selectedToolsByServer` / `idleTurnsByServer` 孤儿条目，保持 `sharedDenyList` 快速路径与轮次状态清洁。
+  - `[H-4]` `syncRouterDescription()` 仅更新自身 `ROUTER_TOOL_NAME` 到 `record.knownTools` 并在 `finally` 走 `exitToolsChangeSuppression()`，不再吞掉并发外源 `tools/change`；`disposeVisibility()` 在其他 owner 持有 `sharedPublication` 且描述被改动时重发布恢复 `ROUTER_TOOL_DESCRIPTION`；`updateRouterDescription()` 与描述恢复分支将失败的旧 disposer 纳入 `orphanDisposers` 重试回收。
+- **脱敏边界、截断正确性与受管计数对齐**：
+  - `[M-1]` `redactPemPrivateKeys()` 遇到非私钥 `-----BEGIN ` 仅推进到该 token 之后并缓存 `-----` 位置，保持严格线性且绝不吞掉嵌套真实私钥头；`SECRET_QUERY_PARAMS` 补齐 `auth_token`、`csrf_token`；敏感字段集补齐 `access-token`、`refresh-token`、`client-secret`、`secret_key`、`access_key`、`x-token`。
+  - `[M-2]` `truncateResultText()` 将省略标记长度计入总预算保证结果严格 `<= maxResultChars`，并对齐 UTF-16 代理对边界；`createExecutor()` 对 `isError: true` 超长报错在 `redactText()` 后应用 `maxResultChars` 截断；`mcp__<server>__activate` 改用 `exec?.agent` 与 `exec?.signal`；`compactSchema` 下删除折叠为空串的 `description` 并同步折叠顶层 `tool.description`。
+  - `[M-3]` `reveal()` 对受管服务器排除 `mcp__<server>__activate` / `deactivate` 控制工具统计有效工具数，且 `replaceRestriction` 不再误隐受管控制工具；`tool-router.js` 在受管 Top-K/增量披露时拼入实际披露计数摘要。
+- **文档与测试**：`README.md` 补充被动结果瘦身配置及显式 server 配合 `session-append`/`idleTurnsBeforeHide` 时设置 `releaseOnTurnEnd: false` 的最佳实践；补强 `test/v071-regressions.test.mjs`、`test/dsh-version-compat.test.mjs` 并新增 `test/v072-regressions.test.mjs`。
+
 ## 0.7.1
 
 - **纯 `MITNC-1.0` 许可收口**：统一采用官方冻结版 88 行 `MIT + NO CLAUDE License (MITNC-1.0)`（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，`Copyright (c) 2026 liuwenjie74`），为全部 `lib/*.js` 顶部补齐 SPDX 标识，`package.json` `files` 精简为 `["lib", "locale", "LICENSE", "cordis.patch.yml"]`，同步更新文档与测试元数据。
