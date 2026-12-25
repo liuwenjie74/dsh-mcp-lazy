@@ -150,6 +150,7 @@ test('plugin remains compatible with real SystemPrompt and PtcToolRegistry', asy
   if (!expected) return t.skip('DSH_COMPAT_VERSION is only set by compatibility CI')
 
   const { Context } = await import('@deepseek-ai/cordis')
+  const { createScope, scopeOf } = await import('@deepseek-ai/dsh-scope')
   const dshSystemPrompt = await import('@deepseek-ai/dsh-system-prompt')
   const dshTools = await import('@deepseek-ai/dsh-tools')
   const ptcRegistry = await import('@deepseek-ai/dsh-tool-registry-ptc')
@@ -162,8 +163,34 @@ test('plugin remains compatible with real SystemPrompt and PtcToolRegistry', asy
   await ctx.plugin(ptcRegistry)
   await ctx.plugin(lazyPlugin, { mode: 'manager' })
 
-  const names = ctx.tools.getAll().map((tool) => tool.name)
-  assert.ok(names.includes('run_code'))
-  await assert.doesNotReject(() => ctx.systemPrompt.assemble({}))
+  const disposePassive = ctx.tools.register({
+    name: 'mcp__passive__echo',
+    description: 'ptc passive compatibility tool',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: textToolOutput(),
+    execute: async () => ({ content: [{ type: 'text', text: 'passive' }] })
+  })
+
+  let toolsCtx
+  await ctx.plugin({ inject: ['tools'], apply(scoped) { toolsCtx = scoped } })
+  const agentScope = createScope(toolsCtx, 'agent-ptc-compat')
+  const agent = { ctx: agentScope.ctx }
+  const agentScopeKey = scopeOf(agentScope.ctx)
+  ctx.emit('agent/created', { agent })
+
+  // 纯 PTC 根下 getAll() 仅返回 run_code，mcp__*__* 与路由绑定不出现在根列表；插件应 fail-open 无报错且保持 run_code 可见。
+  const rootNames = visibleToolNames(ctx)
+  const agentNames = visibleToolNames(agentScope.ctx, agentScopeKey)
+  assert.deepEqual(rootNames, ['run_code'])
+  assert.deepEqual(agentNames, ['run_code'])
+  assert.equal(ctx.tools.get('mcp__passive__echo'), undefined)
+  assert.equal(ctx.tools.get('mcp__router__search_and_activate'), undefined)
+  await assert.doesNotReject(() => ctx.systemPrompt.assemble({ scope: agentScopeKey }))
+
+  ctx.emit('agent/turn-stopping', { agent })
+  assert.deepEqual(visibleToolNames(agentScope.ctx, agentScopeKey), ['run_code'])
+  ctx.emit('agent/disposed', { agent })
+  await agentScope.dispose()
+  disposePassive()
   await ctx.fiber.dispose()
 })

@@ -7,10 +7,12 @@ const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8')
 const bundlePatch = await readFile(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
 
 test('README installs the unscoped package and points to the active repository', () => {
+  const beforeLicense = readme.split('## 许可证')[0]
   assert.match(readme, /dsh plugin --profile web add dsh-mcp-lazy/)
   assert.match(readme, /https:\/\/github\.com\/liuwenjie74\/dsh-mcp-lazy/)
+  assert.match(readme, /\[!\[License: MITNC-1\.0\]\(https:\/\/img\.shields\.io\/badge\/License-MITNC--1\.0-red\.svg\)\]\(LICENSE\)/)
   assert.doesNotMatch(readme, /@yilinxiao\/dsh-mcp-lazy/)
-  assert.doesNotMatch(readme, /leaforbook\/dsh-mcp-lazy/)
+  assert.doesNotMatch(beforeLicense, /leaforbook\/dsh-mcp-lazy/)
   assert.doesNotMatch(readme, /@xiaoyilin\/dsh-mcp-lazy/)
 })
 
@@ -31,7 +33,13 @@ test('README explains universal takeover boundaries and safe opt-out', () => {
     'Schema 按需披露',
     '连接层懒加载',
     '0.3.0-rc.1',
-    '0.3.0-rc.3'
+    '0.3.0-rc.3',
+    '0.3.0-rc.5',
+    '0.4.0-alpha.1',
+    '纯 PTC 根',
+    'MITNC-1.0',
+    'LICENSE-UPSTREAM-MIT',
+    'NOTICE'
   ]) assert.match(readme, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   assert.match(readme, /\| 显式 `dsh-mcp-lazy` server \|/)
   assert.match(readme, /\| 通过兼容性准入的其他 DSH MCP \|/)

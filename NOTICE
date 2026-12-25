@@ -1,0 +1,20 @@
+# NOTICE
+
+本项目 `dsh-mcp-lazy` 采用分层许可（Layered Licensing）：
+
+1. **自 `v0.6.0` 起的新增、重写与修改部分（`liuwenjie74`）**
+   - 范围：自 `v0.6.0` 起由 `liuwenjie74` 新增、重写与修改的代码、测试、本地化文件（`locale/`）、配置与文档（包括但不限于 `lib/redact.js`、`lib/router-scoring.js` 及后续全部变更）。
+   - 许可：适用 **MIT + NO CLAUDE License (`MITNC-1.0`)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，非 OSI 认证开源协议，属 source-available 许可）。完整条款见根目录 [`LICENSE`](./LICENSE)。
+
+2. **源自上游 `leaforbook/dsh-mcp-lazy` 的既有部分**
+   - 范围：自上游仓库 `leaforbook/dsh-mcp-lazy` 继承且未重写的既有代码与资料（`Copyright (c) 2026 leaforbook`）。
+   - 许可：继续保留原始 **MIT License** 许可。完整原文见根目录 [`LICENSE-UPSTREAM-MIT`](./LICENSE-UPSTREAM-MIT)。
+
+---
+
+## English Summary
+
+This project (`dsh-mcp-lazy`) uses layered licensing:
+
+- **Additions, rewrites, and modifications by `liuwenjie74` starting from `v0.6.0`** (including code, tests, localization files under `locale/`, configurations, and documentation — such as `lib/redact.js`, `lib/router-scoring.js`, and all subsequent changes) are licensed under the **MIT + NO CLAUDE License (`MITNC-1.0`)** (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`, source-available, not OSI open source). See [`LICENSE`](./LICENSE).
+- **Existing portions originating from upstream `leaforbook/dsh-mcp-lazy`** (`Copyright (c) 2026 leaforbook`) remain licensed under the original **MIT License**. See [`LICENSE-UPSTREAM-MIT`](./LICENSE-UPSTREAM-MIT).

@@ -1,10 +1,12 @@
 # DSH MCP Lazy（dsh-mcp-lazy）
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 这是一个给 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 使用的插件。
 
 一句话说明它的用途：**MCP 装得越多，模型每轮都要读取的工具说明就越多；这个插件会先把暂时用不到的工具说明藏起来，需要时再加载，从而减少 Token 消耗。**
 
-当前版本：`0.6.4`
+当前版本：`0.7.0`
 
 ## 它解决了什么问题
 
@@ -30,7 +32,7 @@ dsh plugin --profile web add dsh-mcp-lazy
 若使用本地打包的 `.tgz` 离线安装：
 
 ```sh
-dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.6.4.tgz
+dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.0.tgz
 ```
 
 安装后重启 DSH 即可。插件会自动发现已经安装的兼容 MCP，不需要逐个填写 MCP 地址、请求头或密钥。
@@ -204,7 +206,9 @@ dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.6.4.tgz
 
 ## 兼容性
 
-已经测试的 DSH 版本：`0.3.0-rc.1` 和 `0.3.0-rc.3`。
+已经测试的 DSH 版本：`0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`（`0.4.0-alpha.1` 使用其配套的 `@deepseek-ai/cordis@~4.2.2-alpha.3`）。
+
+在**纯 PTC 根（`PtcToolRegistry`）**下，`ctx.tools.getAll()` 与 `ctx.tools.get()` 仅暴露 `run_code` 入口，而不直接列出已注册的 `mcp__*__*` 或路由工具绑定；此时插件会自动执行 **fail-open**，保持 `run_code` 及既有工具绑定不受限制且无报错。
 
 插件实际通过 DSH 是否提供所需能力来决定能否启用，而不是只看版本号。如果缺少工具目录读取、工具查询或按会话隐藏工具等能力，插件不会施加全局限制。
 
@@ -237,8 +241,11 @@ npm ci --legacy-peer-deps --ignore-scripts
 npm test
 ```
 
-测试覆盖自动接管、会话隔离、动态工具目录、安全放行、原 MCP 执行器保留、显式 server 生命周期，以及真实 stdio MCP 的分页、调用和目录变化通知。CI 还会测试 DSH 0.3.0-rc.1 和 0.3.0-rc.3。
+测试覆盖自动接管、会话隔离、动态工具目录、安全放行、原 MCP 执行器保留、显式 server 生命周期，以及真实 stdio MCP 的分页、调用和目录变化通知。CI 还会测试 DSH `0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`。
 
 ## 许可证
 
-MIT
+本项目采用分层许可（Layered Licensing），详见 [`NOTICE`](NOTICE)：
+
+- 自 `v0.6.0` 起由 `liuwenjie74` 新增、重写与修改的代码、测试、本地化与文档适用 **MIT + NO CLAUDE License (`MITNC-1.0`)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，属 source-available 许可，非 OSI 认证开源协议），完整条款见 [`LICENSE`](LICENSE)。
+- 源自上游 `leaforbook/dsh-mcp-lazy` 的既有部分继续保留原 **MIT License** 许可（`Copyright (c) 2026 leaforbook`），完整原文见 [`LICENSE-UPSTREAM-MIT`](LICENSE-UPSTREAM-MIT)。

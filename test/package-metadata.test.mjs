@@ -22,17 +22,24 @@ test('package metadata publishes the installable unscoped bundle with cross-file
   assert.equal(pkg.homepage, 'https://github.com/liuwenjie74/dsh-mcp-lazy#readme')
   assert.equal(pkg.bugs.url, 'https://github.com/liuwenjie74/dsh-mcp-lazy/issues')
   assert.equal(pkg.publishConfig, undefined)
+  assert.equal(pkg.license, 'SEE LICENSE IN LICENSE')
+  assert.equal(lock.packages[''].license, 'SEE LICENSE IN LICENSE')
   assert.deepEqual(pkg.engines, {
     node: '^24.22.3 || >=26.13.1',
-    dsh: '>=0.3.0-rc.1 <0.4.0-0'
+    dsh: '>=0.3.0-rc.1 <0.5.0-0'
   })
   assert.deepEqual(pkg.peerDependencies, {
-    '@deepseek-ai/dsh-subprocess': '>=0.3.0-rc.1 <0.4.0-0',
-    '@deepseek-ai/dsh-tools': '>=0.3.0-rc.1 <0.4.0-0'
+    '@deepseek-ai/dsh-subprocess': '>=0.3.0-rc.1 <0.5.0-0',
+    '@deepseek-ai/dsh-tools': '>=0.3.0-rc.1 <0.5.0-0'
   })
+  assert.deepEqual(lock.packages[''].engines, pkg.engines)
+  assert.deepEqual(lock.packages[''].peerDependencies, pkg.peerDependencies)
   assert.ok(pkg.scripts['pack:tgz']?.includes('npm pack --pack-destination dist'))
   assert.equal(pkg.exports['./locale/*.json'], './locale/*.json')
   assert.ok(pkg.files.includes('locale'))
+  for (const requiredFile of ['LICENSE', 'LICENSE-UPSTREAM-MIT', 'NOTICE', 'cordis.patch.yml']) {
+    assert.ok(pkg.files.includes(requiredFile), `missing published file entry: ${requiredFile}`)
+  }
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh?.bundle?.title, undefined)
   assert.equal(pkg.dsh?.bundle?.description, undefined)
@@ -44,7 +51,6 @@ test('package metadata publishes the installable unscoped bundle with cross-file
   assert.deepEqual(require(require.resolve('dsh-mcp-lazy/locale/en.json')), localeEn)
   assert.deepEqual(require(require.resolve('dsh-mcp-lazy/locale/zh.json')), localeZh)
   assert.deepEqual(require(require.resolve('dsh-mcp-lazy/locale/zh-CN.json')), localeZhCn)
-  assert.ok(pkg.files.includes('cordis.patch.yml'))
   assert.match(bundlePatch, /name: 'dsh-mcp-lazy'/)
   assert.match(readme, new RegExp(`当前版本：\`${pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``))
 })

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- **许可分层合规落地（MITNC-1.0 + 上游 MIT）**：完整保留上游 `leaforbook/dsh-mcp-lazy` 的原始 MIT 许可为 `LICENSE-UPSTREAM-MIT`，将根 `LICENSE` 切换为官方冻结版 88 行 `MIT + NO CLAUDE License (MITNC-1.0)`（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，`Copyright (c) 2026 liuwenjie74`），新增根 `NOTICE` 明确自 `v0.6.0` 起新增/重写/修改部分适用 `MITNC-1.0`；`package.json` 更新为 `"license": "SEE LICENSE IN LICENSE"` 并显式打包 `LICENSE`、`LICENSE-UPSTREAM-MIT`、`NOTICE`；原创文件 `lib/redact.js`、`lib/router-scoring.js` 顶部添加 SPDX 标识。
+- **DeepSeek Harness 新版本兼容（`0.3.0-rc.5` & `0.4.0-alpha.1`）**：将 `engines.dsh` 与 `peerDependencies`（`@deepseek-ai/dsh-tools`、`@deepseek-ai/dsh-subprocess`）扩展至 `>=0.3.0-rc.1 <0.5.0-0`；CI `dsh-compat` 矩阵扩展至 `[0.3.0-rc.1, 0.3.0-rc.3, 0.3.0-rc.5, 0.4.0-alpha.1]` 并为各版本安装配套 `@deepseek-ai/cordis`；`lib/dsh-adapter.js` 的 `on(event, handler, options)` 仅透传对象类型的 `options` 防止布尔值触发 `0.4.0-alpha.1` `EventOptions` 破坏性变更；强化 `test/dsh-version-compat.test.mjs` 的 PTC `mcp__*__*` 工具注册与会话行为校验，并在 `README.md` 补充纯 PTC 根 fail-open 说明。
+- **全量扫描缺陷修复**：
+  - `[H-2]` `lib/index.js`：将 `extractHeaderSecrets` 升级为 `extractConfigSecrets(config)`（同时覆盖 `config.headers` 与 `stdio` 的 `config.env` 敏感键值，保留 `extractHeaderSecrets` 兼容导出），并将 `cleanup()` 中两处 `String(error)` 替换为 `redactError(error, configSecrets)`。
+  - `[H-3]` `lib/redact.js`：新增线性扫描 PEM 私钥块脱敏（无回溯正则）；URL userinfo 协议扩展至 `postgres(ql)://`、`mysql://`、`redis(s)://`、`mongodb(+srv)://`、`amqps?://`；扩充 `SECRET_QUERY_PARAMS`（`client_secret`、`x-amz-signature`、`x-amz-security-token`、`x-amz-credential`、`id_token`、`session_token`）；新增敏感 JSON/KV 字段脱敏（`access_token`、`refresh_token`、`api_key`、`apikey`、`client_secret`、`password`、`private_key`、`x-auth-token`）；无引号 `Authorization` / `X-API-Key` 排除 `}`/`]`/`)` 边界；`redactError()` 递归附带脱敏后的 `error.cause`（最大深度 3 + `WeakSet` 环保护）。
+  - `[M-1]` `lib/tool-router.js`：为共享路由工具 `mcp__router__search_and_activate` 补充 `timeoutMs: 180000`。
+  - `[M-2]` `lib/index.js`：`supportedOutputSchema()` 先经 `normalizeInputSchema()` 清洗后再调用 `assertSupportedJsonSchema()`；`createExecutor()` 改用 `exec?.agent` 与 `exec?.signal`。
+  - `[M-3]` `lib/server-runtime.js`：为每代连接维护 `refreshAbortController`（在 `hardClose`、`onUnexpectedClose`、`dispose` 及激活失败时中止），通过 `AbortSignal.any` 与激活信号合并后传入目录发现。
+  - `[M-4]` `lib/router-scoring.js`：`selectRoute()` 全局提取查询中的所有 `mcp__<server>__` 前缀，命中多个不同已注册服务器时不自动激活，返回候选列表供澄清。
+  - `[L-1]` `lib/index.js`：`validateServerConfig()` 增加 `SERVER_NAME_PATTERN` 校验。
+
 ## 0.6.4
 
 - **脱敏正则尾项补齐**：`lib/redact.js` 为 `Authorization` / `Proxy-Authorization` / `X-API-Key` 的 `key=value` 参数值支持分号分隔的 header 名列表（`(?:;[A-Za-z0-9_-]+)*`），修复 AWS SigV4 `SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=...` 后续签名参数漏脱，同时保留 `; X-Next: ok` 与 `; status=403` 等分号后无关字段；双引号/单引号单反斜杠转义 JSON 规则改为 `(?:\\\\|\\[^"\\]|[^"\\])*` 与 `(?:\\\\|\\[^'\\]|[^'\\])*`，覆盖 `\t` / `\n` / `\uXXXX` 且不越过闭合转义引号。
