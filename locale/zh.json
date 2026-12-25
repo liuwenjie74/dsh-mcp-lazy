@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH MCP 懒加载",
+    "description": "DSH 的 MCP 懒加载与共享 Tool Router 插件：按需披露兼容 MCP Schema，减少工具过多造成的上下文膨胀与 Token 消耗；支持显式懒加载连接保温，不兼容时保持直通。"
+  }
+}

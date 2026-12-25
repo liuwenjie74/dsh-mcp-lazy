@@ -1,0 +1,46 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npm test
+
+  dsh-compat:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dsh-version: [0.3.0-rc.1, 0.3.0-rc.3, 0.3.0-rc.5, 0.4.0-alpha.1]
+        include:
+          - dsh-version: 0.3.0-rc.1
+            cordis-version: '~4.2.0'
+          - dsh-version: 0.3.0-rc.3
+            cordis-version: '~4.2.1'
+          - dsh-version: 0.3.0-rc.5
+            cordis-version: '~4.2.1'
+          - dsh-version: 0.4.0-alpha.1
+            cordis-version: '~4.2.2-alpha.3'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npm install --no-save --ignore-scripts @deepseek-ai/dsh@${{ matrix.dsh-version }} @deepseek-ai/dsh-tools@${{ matrix.dsh-version }} @deepseek-ai/dsh-tool-registry-native@${{ matrix.dsh-version }} @deepseek-ai/dsh-tool-registry-ptc@${{ matrix.dsh-version }} @deepseek-ai/dsh-system-prompt@${{ matrix.dsh-version }} @deepseek-ai/dsh-subprocess@${{ matrix.dsh-version }} '@deepseek-ai/cordis@${{ matrix.cordis-version }}'
+      - run: node --test test/dsh-version-compat.test.mjs
+        env:
+          DSH_COMPAT_VERSION: ${{ matrix.dsh-version }}
