@@ -32,6 +32,8 @@ test('README explains universal takeover boundaries and safe opt-out', () => {
     '0.3.0-rc.3',
     '0.3.0-rc.5',
     '0.4.0-alpha.1',
+    '0.4.0-rc.1',
+    '~4.3.0',
     '纯 PTC 根',
     'MITNC-1.0',
     'LicenseRef-MITNC-1.0',

@@ -18,12 +18,14 @@ jobs:
           cache: npm
       - run: npm ci --legacy-peer-deps --ignore-scripts
       - run: npm test
+      - run: node --trace-warnings --test test/*.test.mjs
+      - run: npm pack --dry-run
 
   dsh-compat:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        dsh-version: [0.3.0-rc.1, 0.3.0-rc.3, 0.3.0-rc.5, 0.4.0-alpha.1]
+        dsh-version: [0.3.0-rc.1, 0.3.0-rc.3, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-rc.1]
         include:
           - dsh-version: 0.3.0-rc.1
             cordis-version: '~4.2.0'
@@ -33,6 +35,8 @@ jobs:
             cordis-version: '~4.2.1'
           - dsh-version: 0.4.0-alpha.1
             cordis-version: '~4.2.2-alpha.3'
+          - dsh-version: 0.4.0-rc.1
+            cordis-version: '~4.3.0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

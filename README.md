@@ -6,7 +6,7 @@
 
 一句话说明它的用途：**MCP 装得越多，模型每轮都要读取的工具说明就越多；这个插件会先把暂时用不到的工具说明藏起来，需要时再加载，从而减少 Token 消耗。**
 
-当前版本：`0.7.2`
+当前版本：`0.7.3`
 
 ## 它解决了什么问题
 
@@ -32,7 +32,7 @@ dsh plugin --profile web add dsh-mcp-lazy
 若使用本地打包的 `.tgz` 离线安装：
 
 ```sh
-dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.2.tgz
+dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.3.tgz
 ```
 
 安装后重启 DSH 即可。插件会自动发现已经安装的兼容 MCP，不需要逐个填写 MCP 地址、请求头或密钥。
@@ -80,7 +80,7 @@ dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.2.tgz
 | --- | --- | --- |
 | `toolDisclosureLimit` | `8` | 单次路由默认最多披露的同服工具数（`0` 表示整服披露）。未披露工具仅在路由返回文本末尾以紧凑短名列出（不含参数 Schema），模型可通过 `toolNames` 参数增量加载，或传 `topK` / `all: true` 覆盖。 |
 | `disclosurePolicy` | `'turn'` | `'turn'` 为按轮隐藏、切服替换；设为 `'session-append'` 时同一会话内改为增量累加披露且轮末不回退，以保持 KV Cache 前缀稳定（直到会话销毁清理）。 |
-| `idleTurnsBeforeHide` | `0` | 仅在 `disclosurePolicy: 'turn'` 时生效；设为 `N > 0` 时连续闲置 `N` 轮结束后才重新隐藏，期间再次路由该服会重置计数。 |
+| `idleTurnsBeforeHide` | `0` | 仅在 `disclosurePolicy: 'turn'` 时生效；设为 `N > 0` 时连续闲置 `N` 轮结束后才重新隐藏，期间再次路由或直接调用该服工具均会重置闲置计数。 |
 | `includeCatalogInRouterDescription` | `false` | 开启后在路由工具描述末尾附带紧凑的可用服务器名称清单（最多 20 个，仅名称不含凭据或参数），且仅在服务器名集合变化时更新。 |
 | `minifyPassiveJsonResult` | `false` | 开启后通过 DSH `tools/post-execute` 钩子，对已纳管被动 MCP 返回的合法 JSON 对象/数组文本（长度 `>= 128`）无损压缩空白（保留非文本块与 `structuredContent`）。 |
 | `maxPassiveResultChars` | `0` | 被动接管 MCP 的单条返回文本最大字符数（`0` 不截断）；超限时将省略标记计入总预算按头尾 7:2 截断，并避免劈裂 UTF-16 代理对。 |
@@ -244,7 +244,7 @@ dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.2.tgz
 
 ## 兼容性
 
-已经测试的 DSH 版本：`0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`（`0.4.0-alpha.1` 使用其配套的 `@deepseek-ai/cordis@~4.2.2-alpha.3`）。
+已经测试的 DSH 版本：`0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0-rc.5`、`0.4.0-alpha.1` 与 `0.4.0-rc.1`（`0.4.0-alpha.1` 使用其配套的 `@deepseek-ai/cordis@~4.2.2-alpha.3`，`0.4.0-rc.1` 使用其配套的 `@deepseek-ai/cordis@~4.3.0`）。
 
 在**纯 PTC 根（`PtcToolRegistry`）**下，`ctx.tools.getAll()` 与 `ctx.tools.get()` 仅暴露 `run_code` 入口，而不直接列出已注册的 `mcp__*__*` 或路由工具绑定；此时插件会自动执行 **fail-open**，保持 `run_code` 及既有工具绑定不受限制且无报错。
 
@@ -279,7 +279,7 @@ npm ci --legacy-peer-deps --ignore-scripts
 npm test
 ```
 
-测试覆盖自动接管、会话隔离、动态工具目录、安全放行、原 MCP 执行器保留、显式 server 生命周期，以及真实 stdio MCP 的分页、调用和目录变化通知。CI 还会测试 DSH `0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0-rc.5` 与 `0.4.0-alpha.1`。
+测试覆盖自动接管、会话隔离、动态工具目录、安全放行、原 MCP 执行器保留、显式 server 生命周期，以及真实 stdio MCP 的分页、调用和目录变化通知。CI 还会测试 DSH `0.3.0-rc.1`、`0.3.0-rc.3`、`0.3.0-rc.5`、`0.4.0-alpha.1` 与 `0.4.0-rc.1`。
 
 ## 许可证
 

@@ -300,3 +300,101 @@ test('plugin optimizes passive MCP tool results via real DSH tools/post-execute 
   for (const dispose of disposers) dispose()
   await ctx.fiber.dispose()
 })
+
+test('plugin skips explicit server in tools/post-execute and resets idleTurnsBeforeHide on active tool call', async (t) => {
+  const expected = process.env.DSH_COMPAT_VERSION
+  if (!expected) return t.skip('DSH_COMPAT_VERSION is only set by compatibility CI')
+
+  const { Context } = await import('@deepseek-ai/cordis')
+  const { createScope } = await import('@deepseek-ai/dsh-scope')
+  const dshSystemPrompt = await import('@deepseek-ai/dsh-system-prompt')
+  const dshTools = await import('@deepseek-ai/dsh-tools')
+  const nativeRegistry = await import('@deepseek-ai/dsh-tool-registry-native')
+  const lazyPlugin = await import('../lib/index.js')
+  const { createDshAdapter } = await import('../lib/dsh-adapter.js')
+  const { registerRouterCompatibleTool, registerRouterServer } = await import('../lib/tool-router.js')
+
+  const ctx = new Context()
+  await mountRealSystemPrompt(ctx, dshSystemPrompt)
+  await ctx.plugin(dshTools.default)
+  await ctx.plugin(nativeRegistry)
+  await ctx.plugin(lazyPlugin, {
+    mode: 'manager',
+    idleTurnsBeforeHide: 2,
+    minifyPassiveJsonResult: true,
+    maxPassiveResultChars: 160
+  })
+
+  const hugeText = `${'X'.repeat(120)}${'Y'.repeat(200)}${'Z'.repeat(120)}`
+  const adapter = createDshAdapter(ctx)
+  const disposePassive = ctx.tools.register({
+    name: 'mcp__passive__ping',
+    description: 'passive ping tool',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: textToolOutput(),
+    execute: async () => ({ content: [{ type: 'text', text: 'pong' }] })
+  })
+  const explicitTool = {
+    name: 'mcp__explicit__big',
+    description: 'explicit managed tool',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: textToolOutput(),
+    execute: async () => ({ content: [{ type: 'text', text: hugeText }] })
+  }
+  const disposeServer = registerRouterServer(adapter, {
+    serverName: 'explicit',
+    routingHints: ['explicit'],
+    autoActivate: true,
+    releaseOnTurnEnd: false,
+    getCatalog: () => [{ name: explicitTool.name, description: explicitTool.description }],
+    activate: async () => ({ ok: true, message: 'explicit ready' })
+  })
+  const disposeExplicitTool = registerRouterCompatibleTool(adapter, explicitTool)
+
+  let toolsCtx
+  await ctx.plugin({ inject: ['tools'], apply(scoped) { toolsCtx = scoped } })
+  // 与 dsh-agent-loop 保持一致：以 agent 实例自身作为 ScopeKey。
+  const agent = {}
+  const agentScope = createScope(toolsCtx, agent)
+  agent.ctx = agentScope.ctx
+  ctx.emit('agent/created', { agent })
+
+  const routerTool = ctx.tools.get('mcp__router__search_and_activate')
+  await routerTool.execute(
+    { query: 'passive', serverName: 'passive' },
+    { agent, signal: new AbortController().signal }
+  )
+
+  // Turn 1 结束：idle 0 -> 1 (<2)，继续可见
+  ctx.emit('agent/turn-stopping', { agent })
+  assert.ok(visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
+
+  // Turn 2 直接调用工具：重置 idle 1 -> 0；同时校验显式 server 不被 tools/post-execute 截断
+  const batch = await ctx.tools.execute({
+    calls: [
+      { id: 'c1', name: 'mcp__passive__ping', arguments: '{}' },
+      { id: 'c2', name: 'mcp__explicit__big', arguments: '{}' }
+    ],
+    signal: new AbortController().signal,
+    agent
+  })
+  assert.equal(batch.results[0].result.isError, false)
+  assert.equal(batch.results[0].result.content[0].text, 'pong')
+  assert.equal(batch.results[1].result.isError, false)
+  assert.equal(batch.results[1].result.content[0].text, hugeText)
+
+  // Turn 2 结束：因调用已重置为 0，所以 0 -> 1 (<2)，继续保持可见
+  ctx.emit('agent/turn-stopping', { agent })
+  assert.ok(visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
+
+  // Turn 3 无路由无调用结束：1 -> 2 (>=2)，重新隐藏
+  ctx.emit('agent/turn-stopping', { agent })
+  assert.ok(!visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
+
+  ctx.emit('agent/disposed', { agent })
+  await agentScope.dispose()
+  disposeExplicitTool()
+  disposeServer()
+  disposePassive()
+  await ctx.fiber.dispose()
+})

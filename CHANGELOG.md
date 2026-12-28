@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.3
+
+- **DSH `0.4.0-rc.1` / `0.4.x` 兼容与卸载加固**：
+  - 核实 npm 上 `@deepseek-ai/dsh-tools@0.4.0-rc.1` 与 `dsh-subprocess@0.4.0-rc.1` 声明的 `@deepseek-ai/cordis` 为 `~4.3.0`；`.github/workflows/test.yml` 的 `dsh-compat` 矩阵新增 `0.4.0-rc.1`（`~4.3.0`），并在 `test` job 补充 `node --trace-warnings --test test/*.test.mjs` 与 `npm pack --dry-run` 校验；同步更新 `README.md` 与 `test/ci-workflow.test.mjs`。
+  - `lib/server-runtime.js`：`createServerRuntime()` 新增可选 `closeTimeoutMs = 5000`，`closeClient()` 以 `Promise.race` 配合可清理定时器（`timer.unref?.()` + `clearTimeout`）兜底 `target.close()`，超时记录 `warn` 后放行 `hardClose()` / `deactivate()` / `dispose()`，防止僵死进程卡死 Cordis `4.3.0` 异步卸载。
+- **`v0.7.2` 复扫边界缺陷修复**：
+  - `[H-1]` `lib/redact.js`：`redactPemPrivateKeys()` 非私钥 `-----END ` 分支改为仅推进至 `footerSearchFrom`，保持严格 O(N) 且不再吞掉嵌套真实私钥头。
+  - `[M-1]` `lib/universal-manager.js`：`tools/post-execute` 结果瘦身改为仅对 `status.available && status.kind === 'passive'` 的被动接管服务器生效，跳过显式 `dsh-mcp-lazy` server 与未接管 `collision` 服务器。
+  - `[M-2]` `lib/lazy-core.js`、`lib/server-runtime.js`：`reconcileRegistrations()` 对待删旧工具独立 `try/catch` 清理，失败句柄通过可选 `onRemovalError` 告警并保留于返回 `Map` 供下次重试回收，绝不丢失新注册工具句柄。
+  - `[M-3]` `lib/index.js`：`createExecutor()` 中 `client.request()` 的 `catch` 报错经 `redactError()` 后同样应用 `truncateResultText(..., maxResultChars)`。
+  - `[M-4]` `lib/universal-manager.js`、`lib/tool-router.js`：`reveal()` 在 `validSet.size === 0` 时不写入空 `Set`；路由器过滤空白 `toolNames`，全空白数组回退常规 Top-K 路由。
+- **体验与一致性优化**：
+  - `[Opt-1]` `lib/universal-manager.js`、`README.md`：`idleTurnsBeforeHide > 0` 时亦挂载统一 `tools/post-execute` 监听器，在真实调用该服工具时重置闲置计数（兼容 `agent` 与 `agent.ctx` 引用）。
+  - `[Opt-2]` `lib/redact.js`、`lib/index.js`：`SECRET_QUERY_PARAMS` 补齐 `secret_key`、`access_key`、`access-token`、`refresh-token`、`client-secret`；同步 `maxResultChars` 配置描述为预算计入省略标记按头尾 7:2 截断。
+- **测试**：新增 `test/v073-regressions.test.mjs`，并在 `test/dsh-version-compat.test.mjs` 补充真实 DSH 宿主下 `tools/post-execute` 跳过显式 server 与 `idleTurnsBeforeHide > 0` 活跃保活验证。
+
 ## 0.7.2
 
 - **被动 MCP 结果瘦身（`tools/post-execute`）**：抽取纯函数模块 `lib/result-optimizer.js`（供 `lib/index.js` 与 `lib/universal-manager.js` 共用，保留 `lib/index.js` 的 `optimizeResultText` 重导出）；`ManagerConfig` 新增默认关闭的 `minifyPassiveJsonResult` 与 `maxPassiveResultChars`，开启后通过 DSH 原生 `tools/post-execute` waterfall 钩子无损压缩/截断已纳管 MCP 的文本块（保留非文本块与 `structuredContent`，跳过错误结果与非纳管工具，全程 `try/catch` fail-open）。
