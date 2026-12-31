@@ -385,11 +385,15 @@ test('v0.7.3-Opt1: idleTurnsBeforeHide resets idle count when server tool is inv
   const router = host.definitions.get(ROUTER_TOOL_NAME)
 
   await router.execute({ query: 'alpha', serverName: 'alpha' }, { agent })
-  // Turn 1 结束：idle 0 -> 1 (<2)
+  // Turn 1（活跃轮）结束：idle 保持 0
   host.emit('agent/turn-stopping', { agent })
   assert.ok(agent.visibleNames().includes('mcp__alpha__run'))
 
-  // Turn 2 直接调用工具（传 agent）-> 重置 idle 为 0
+  // Turn 2（第 1 个空闲轮）结束：idle 0 -> 1 (<2)
+  host.emit('agent/turn-stopping', { agent })
+  assert.ok(agent.visibleNames().includes('mcp__alpha__run'))
+
+  // Turn 3 直接调用工具（传 agent）-> 重置为活跃轮，轮末 idle 保持 0
   await host.dispatchPostExecute(
     { name: 'mcp__alpha__run', agent },
     { content: [{ type: 'text', text: 'ok' }], isError: false }
@@ -397,7 +401,7 @@ test('v0.7.3-Opt1: idleTurnsBeforeHide resets idle count when server tool is inv
   host.emit('agent/turn-stopping', { agent })
   assert.ok(agent.visibleNames().includes('mcp__alpha__run'))
 
-  // Turn 3 直接调用工具（传 agent.ctx）-> 再次重置 idle 为 0
+  // Turn 4 直接调用工具（传 agent.ctx）-> 再次重置为活跃轮，轮末 idle 保持 0
   await host.dispatchPostExecute(
     { name: 'mcp__alpha__run', agent: agent.ctx },
     { content: [{ type: 'text', text: 'ok' }], isError: false }
@@ -405,7 +409,11 @@ test('v0.7.3-Opt1: idleTurnsBeforeHide resets idle count when server tool is inv
   host.emit('agent/turn-stopping', { agent })
   assert.ok(agent.visibleNames().includes('mcp__alpha__run'))
 
-  // Turn 4 无调用无路由结束：idle 1 -> 2 (>=2)，重新隐藏
+  // Turn 5（第 1 个空闲轮）结束：idle 0 -> 1 (<2)，继续保持可见
+  host.emit('agent/turn-stopping', { agent })
+  assert.ok(agent.visibleNames().includes('mcp__alpha__run'))
+
+  // Turn 6（第 2 个连续空闲轮）无调用无路由结束：idle 1 -> 2 (>=2)，重新隐藏
   host.emit('agent/turn-stopping', { agent })
   assert.deepEqual(agent.visibleNames(), [ROUTER_TOOL_NAME])
   dispose()

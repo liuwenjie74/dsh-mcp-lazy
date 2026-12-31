@@ -223,16 +223,24 @@ test('v0.7.1-kvcache: session-append accumulates across turns and idleTurnsBefor
   const r2 = h2.definitions.get(ROUTER_TOOL_NAME)
 
   await r2.execute({ query: 'alpha', serverName: 'alpha' }, { agent: a2 })
-  // Turn 1 结束：idle 0 -> 1 (<2)，继续保持可见
+  // Turn 1（活跃轮）结束：不计入空闲轮次，idle 保持 0，继续保持可见
   h2.emit('agent/turn-stopping', { agent: a2 })
   assert.ok(a2.visibleNames().includes('mcp__alpha__a'))
 
-  // Turn 2 再次路由：idle 重置为 0，结束后 0 -> 1 (<2)，继续保持可见
+  // Turn 2（第 1 个空闲轮）无路由结束：idle 0 -> 1 (<2)，继续保持可见
+  h2.emit('agent/turn-stopping', { agent: a2 })
+  assert.ok(a2.visibleNames().includes('mcp__alpha__a'))
+
+  // Turn 3 再次路由：重置为活跃轮，结束后 idle 保持 0，继续保持可见
   await r2.execute({ query: 'alpha', serverName: 'alpha' }, { agent: a2 })
   h2.emit('agent/turn-stopping', { agent: a2 })
   assert.ok(a2.visibleNames().includes('mcp__alpha__a'))
 
-  // Turn 3 无路由结束：idle 1 -> 2 (>=2)，重新隐藏
+  // Turn 4（第 1 个空闲轮）结束：idle 0 -> 1 (<2)，仍可见
+  h2.emit('agent/turn-stopping', { agent: a2 })
+  assert.ok(a2.visibleNames().includes('mcp__alpha__a'))
+
+  // Turn 5（第 2 个连续空闲轮）结束：idle 1 -> 2 (>=2)，重新隐藏
   h2.emit('agent/turn-stopping', { agent: a2 })
   assert.deepEqual(a2.visibleNames(), [ROUTER_TOOL_NAME])
   d2()

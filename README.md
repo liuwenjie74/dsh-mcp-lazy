@@ -6,7 +6,7 @@
 
 一句话说明它的用途：**MCP 装得越多，模型每轮都要读取的工具说明就越多；这个插件会先把暂时用不到的工具说明藏起来，需要时再加载，从而减少 Token 消耗。**
 
-当前版本：`0.7.3`
+当前版本：`0.7.4`
 
 ## 它解决了什么问题
 
@@ -32,7 +32,7 @@ dsh plugin --profile web add dsh-mcp-lazy
 若使用本地打包的 `.tgz` 离线安装：
 
 ```sh
-dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.3.tgz
+dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.4.tgz
 ```
 
 安装后重启 DSH 即可。插件会自动发现已经安装的兼容 MCP，不需要逐个填写 MCP 地址、请求头或密钥。
@@ -183,7 +183,7 @@ dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.3.tgz
 
 ```yaml
 - insert:
-    - id: mcp-lazy
+    - id: mcp-lazy-filesystem
       name: 'dsh-mcp-lazy'
       config:
         transport: stdio
@@ -199,7 +199,7 @@ dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.3.tgz
         warmIdleMs: 300000
         routingHints: [文件, 目录]
 
-    - id: mcp-lazy
+    - id: mcp-lazy-remote-api
       name: 'dsh-mcp-lazy'
       config:
         transport: streamable-http
@@ -217,7 +217,7 @@ dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.3.tgz
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `transport` | 无 | 必填。使用 `stdio` 或 `streamable-http`。 |
-| `serverName` | 无 | 必填。服务器简称，只能使用字母、数字、下划线和短横线，最长 32 个字符。 |
+| `serverName` | 无 | 必填。服务器简称，只能使用字母、数字、单下划线和短横线（不能包含连续双下划线 `__`），最长 32 个字符。 |
 | `command` / `args` / `env` / `cwd` | 无 | `stdio` 模式下的启动命令、参数、环境变量和工作目录。 |
 | `url` / `headers` | 无 | HTTP 模式下的服务地址和请求头。 |
 | `toolCallTimeoutMs` | `60000` | 一次工具调用最多等待多少毫秒。 |

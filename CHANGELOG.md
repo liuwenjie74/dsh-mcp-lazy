@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.4
+
+- **建连/卸载超时与句柄生命周期加固**：
+  - `[M-01]` `lib/server-runtime.js`、`lib/index.js`：抽取并导出可复用限时关闭 helper `closeWithTimeout()`，为 `createConnectedClient()` 建连失败兜底清理与 `hardClose()` 等待 `pendingActivation` 均施加 `closeTimeoutMs` 上限与可清理定时器，防止僵死子进程阻塞 Cordis 卸载。
+  - `[M-03]` `lib/server-runtime.js`：`unpublishTools()` 改为仅移除 `dispose()` 成功的条目，失败句柄保留在 `registrations` 中供后续 `reconcileRegistrations` 或再次卸载重试，消除热重激活重名注册崩溃。
+  - `[M-07]` `lib/lazy-core.js`：`reconcileRegistrations()` 回滚时若 `replacement.dispose()` 抛错，跳过重注册旧定义并将 `replacement` 句柄保留在 `current` 中，准确反映宿主存活状态。
+- **状态机、多 Owner 配置与 Agent 引用修复**：
+  - `[M-02]`、`[M-16]` `lib/universal-manager.js`、`test/`：引入每轮使用标记 `usedServersInCurrentTurn`，修正 `idleTurnsBeforeHide` 的 off-by-one 缺陷（活跃轮结束不再计入空闲轮，`0 / 1 / N` 严格对应额外保留 `0 / 1 / N` 个连续空闲轮），并同步更新 3 处历史测试断言。
+  - `[M-04]` `lib/universal-manager.js`：`reveal()`、`getRevealedToolNames()`、`onTurnStopping()`、`onAgentDisposed()` 统一改用 `resolveAgentRecord()` 按 `agent.ctx` 回退解析，修复包装 `exec.agent` 导致的重复记录与拒绝掩码锁死。
+  - `[M-05]` `lib/universal-manager.js`：多 `mode: manager` owner 共存时合并全部 7 项配置（`excludeServers` 取并集，其余 6 项按非默认值优先、多个非默认以最新 owner 为准，卸载后自动重算回退），并动态补挂/卸载 `tools/post-execute` 监听器与同步路由描述，避免 `cordis.patch.yml` 自动注入的默认 manager 吞掉用户自定义配置。
+  - `[M-06]` `lib/universal-manager.js`：`clearPersistentSelection()` 同步清理匹配的 `agentRecord.selectedServer` 与本轮使用标记并刷新限制。
+- **命名规范、路由召回与文档文案修复**：
+  - `[M-11]` `lib/index.js`、`lib/mcp-catalog.js`、`lib/router-scoring.js`：**配置校验收紧**——`SERVER_NAME_PATTERN` 禁止 `serverName` 包含连续 `__`；`selectRoute()` 改为非贪婪前缀提取（`mcp__foo__bar__baz` 准确命中 `foo`），未命中已注册服务器时安全回退常规词法打分。
+  - `[M-12]` `lib/router-scoring.js`：`extractQueryTokens()` 同步拆分 `_`/`-` 连接的复合词元（过滤单字符噪声）；`selectServerTools()` 打分前剥离匹配当前服务器的 `mcp__<server>__` 前缀，恢复完整工具名与连字符写法的 Top-K 召回。
+  - `[M-15]` `lib/tool-router.js`、`README.md`：补全 `idleTurnsBeforeHide` 提示文案（补充直接调用该服务器工具同样重置空闲计数）；修正 README 双显式 server 示例中重复的 `id: mcp-lazy`。
+- **测试**：新增 `test/v074-regressions.test.mjs`，覆盖 `M-01`、`M-02`、`M-03`、`M-04`、`M-05`、`M-06`、`M-07`、`M-11`、`M-12`、`M-15`、`M-16` 全部行为级回归场景。
+
 ## 0.7.3
 
 - **DSH `0.4.0-rc.1` / `0.4.x` 兼容与卸载加固**：

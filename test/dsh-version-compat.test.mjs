@@ -365,11 +365,15 @@ test('plugin skips explicit server in tools/post-execute and resets idleTurnsBef
     { agent, signal: new AbortController().signal }
   )
 
-  // Turn 1 结束：idle 0 -> 1 (<2)，继续可见
+  // Turn 1（活跃轮）结束：不计入空闲轮次，idle 保持 0，继续可见
   ctx.emit('agent/turn-stopping', { agent })
   assert.ok(visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
 
-  // Turn 2 直接调用工具：重置 idle 1 -> 0；同时校验显式 server 不被 tools/post-execute 截断
+  // Turn 2（第 1 个空闲轮）结束：idle 0 -> 1 (<2)，继续可见
+  ctx.emit('agent/turn-stopping', { agent })
+  assert.ok(visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
+
+  // Turn 3 直接调用工具：重置为活跃轮；同时校验显式 server 不被 tools/post-execute 截断
   const batch = await ctx.tools.execute({
     calls: [
       { id: 'c1', name: 'mcp__passive__ping', arguments: '{}' },
@@ -383,11 +387,15 @@ test('plugin skips explicit server in tools/post-execute and resets idleTurnsBef
   assert.equal(batch.results[1].result.isError, false)
   assert.equal(batch.results[1].result.content[0].text, hugeText)
 
-  // Turn 2 结束：因调用已重置为 0，所以 0 -> 1 (<2)，继续保持可见
+  // Turn 3（活跃轮）结束：因本轮已调用，idle 保持 0，继续保持可见
   ctx.emit('agent/turn-stopping', { agent })
   assert.ok(visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
 
-  // Turn 3 无路由无调用结束：1 -> 2 (>=2)，重新隐藏
+  // Turn 4（第 1 个空闲轮）无路由无调用结束：0 -> 1 (<2)，继续保持可见
+  ctx.emit('agent/turn-stopping', { agent })
+  assert.ok(visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
+
+  // Turn 5（第 2 个连续空闲轮）无路由无调用结束：1 -> 2 (>=2)，重新隐藏
   ctx.emit('agent/turn-stopping', { agent })
   assert.ok(!visibleToolNames(agentScope.ctx, agent).includes('mcp__passive__ping'))
 
