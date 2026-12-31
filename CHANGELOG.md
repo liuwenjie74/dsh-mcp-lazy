@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- **多文本块共享总字符预算（`M-09`）**：
+  - `lib/result-optimizer.js`、`lib/index.js`、`lib/universal-manager.js`：新增并导出 `optimizeContentBlocks()`，将 `maxResultChars` 与 `maxPassiveResultChars` 从“单文本块上限”升级为“单次工具返回所有 `text` block 的共享总字符预算”；超限时按剩余预算截断并把剩余文本尾块折叠为单行省略提示，同时完整保留非文本块与 `structuredContent`（单文本块路径保持 100% 向后兼容）。
+- **结果优化快路径与 Markdown JSON 压缩（`M-14`）**：
+  - `lib/result-optimizer.js`：对已无格式化空白的紧凑 JSON 及超长无换行 JSON 跳过 `JSON.parse`/`JSON.stringify` 直接进入截断，消除大返回包的无效解析开销；新增对单块纯 ```` ```json ... ``` ```` Markdown 围栏内部 JSON 的无损去缩进压缩。
+  - `README.md`：补充中文字符与 Token 密度换算参考及 `maxResultChars` / `maxPassiveResultChars` 调优建议。
+- **扩展 Schema 无损裁剪与可选描述长度上限**：
+  - `lib/index.js`、`lib/result-optimizer.js`：`compactSchema: true` 扩展无损移除冗余默认 `additionalProperties: true`、嵌套空 `properties: {}`（保留顶层 `parameters.properties` 以兼容模型接口）及与属性名等价的冗余 `description`；显式 server 新增可选配置 `maxDescriptionChars`（默认 `0` 不截断），按 UTF-16 代理对安全边界截断超长工具与参数描述（新增导出 `truncateDescription`）。
+- **测试**：新增 `test/v080-regressions.test.mjs`，覆盖 `M-09`、`M-14`、扩展 `compactSchema` 与 `maxDescriptionChars` 全路径行为验证。
+
 ## 0.7.5
 
 - **跨平台健壮性与进程回收加固**：

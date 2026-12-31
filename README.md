@@ -6,7 +6,7 @@
 
 一句话说明它的用途：**MCP 装得越多，模型每轮都要读取的工具说明就越多；这个插件会先把暂时用不到的工具说明藏起来，需要时再加载，从而减少 Token 消耗。**
 
-当前版本：`0.7.5`
+当前版本：`0.8.0`
 
 ## 它解决了什么问题
 
@@ -32,7 +32,7 @@ dsh plugin --profile web add dsh-mcp-lazy
 若使用本地打包的 `.tgz` 离线安装：
 
 ```sh
-dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.5.tgz
+dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.8.0.tgz
 ```
 
 安装后重启 DSH 即可。插件会自动发现已经安装的兼容 MCP，不需要逐个填写 MCP 地址、请求头或密钥。
@@ -82,18 +82,21 @@ dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.7.5.tgz
 | `disclosurePolicy` | `'turn'` | `'turn'` 为按轮隐藏、切服替换；设为 `'session-append'` 时同一会话内改为增量累加披露且轮末不回退，以保持 KV Cache 前缀稳定（直到会话销毁清理）。 |
 | `idleTurnsBeforeHide` | `0` | 仅在 `disclosurePolicy: 'turn'` 时生效；设为 `N > 0` 时连续闲置 `N` 轮结束后才重新隐藏，期间再次路由或直接调用该服工具均会重置闲置计数。 |
 | `includeCatalogInRouterDescription` | `false` | 开启后在路由工具描述末尾附带紧凑的可用服务器名称清单（最多 20 个，仅名称不含凭据或参数），且仅在服务器名集合变化时更新。 |
-| `minifyPassiveJsonResult` | `false` | 开启后通过 DSH `tools/post-execute` 钩子，对已纳管被动 MCP 返回的合法 JSON 对象/数组文本（长度 `>= 128`）无损压缩空白（保留非文本块与 `structuredContent`）。 |
-| `maxPassiveResultChars` | `0` | 被动接管 MCP 的单条返回文本最大字符数（`0` 不截断）；超限时将省略标记计入总预算按头尾 7:2 截断，并避免劈裂 UTF-16 代理对。 |
+| `minifyPassiveJsonResult` | `false` | 开启后通过 DSH `tools/post-execute` 钩子，对已纳管被动 MCP 返回的合法 JSON 对象/数组文本（含单块 ```` ```json ```` 围栏，长度 `>= 128`）无损压缩空白（保留非文本块与 `structuredContent`）。 |
+| `maxPassiveResultChars` | `0` | 被动接管 MCP 单次返回所有文本块的总字符预算上限（`0` 不截断）；超限时将省略标记计入总预算按头尾 7:2 截断并折叠超额尾块，避免劈裂 UTF-16 代理对。 |
 
-> **提示**：当 `mode: manager` 使用 `disclosurePolicy: 'session-append'` 或 `idleTurnsBeforeHide > 0` 且同时配置了显式 `dsh-mcp-lazy` server 时，建议在显式 server 上设置 `releaseOnTurnEnd: false`，避免 `server-runtime` 在轮末主动卸载工具打破 KV Cache 前缀。
+> **提示**：
+> - 当 `mode: manager` 使用 `disclosurePolicy: 'session-append'` 或 `idleTurnsBeforeHide > 0` 且同时配置了显式 `dsh-mcp-lazy` server 时，建议在显式 server 上设置 `releaseOnTurnEnd: false`，避免 `server-runtime` 在轮末主动卸载工具打破 KV Cache 前缀。
+> - **中文 Token 密度参考**：英文/ASCII 文本通常约 `3–4` 字符占 `1` Token，而中文文本通常 `1` 字符约占 `0.6–1.0+` Token（密度约为英文的 `2.5–3.5×`）。若 MCP 返回以中文为主，建议适当调低 `maxResultChars` / `maxPassiveResultChars`（如 `6000–12000`）。
 
 显式 `dsh-mcp-lazy` server 还支持 Schema 压缩与返回结果瘦身：
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `compactSchema` | `false` | 递归剥离与属性名等价的 `title`、`examples`，并折叠 `description` 多余空白/换行。 |
-| `minifyJsonResult` | `true` | 当工具返回纯文本块且内容为合法 JSON 对象/数组且长度 `>= 128` 时，无损执行 `JSON.stringify(JSON.parse(text))` 去除缩进与冗余换行。 |
-| `maxResultChars` | `0` | 单条返回文本最大字符数（`0` 不截断）；超限时将省略标记计入总预算按头尾 7:2 截断（避免劈裂 UTF-16 代理对），且对 `isError: true` 的超长报错同样生效。 |
+| `compactSchema` | `false` | 递归剥离与属性名等价的 `title`/`description`、冗余默认 `additionalProperties: true`、嵌套空 `properties: {}`（保留顶层 `properties`）、`examples`，并折叠 `description` 多余空白/换行。 |
+| `maxDescriptionChars` | `0` | 工具及参数 `description` 的最大字符数（`0` 不截断）；超限时按 UTF-16 代理对安全边界截断并附加 `…`。 |
+| `minifyJsonResult` | `true` | 当工具返回文本为合法 JSON 对象/数组（含单块 ```` ```json ```` 围栏）且长度 `>= 128` 时无损去缩进；对已紧凑或超长无换行 JSON 自动走快路径跳过无效解析。 |
+| `maxResultChars` | `0` | 单次返回所有文本块的总字符预算上限（`0` 不截断）；超限时将省略标记计入总预算按头尾 7:2 截断并折叠超额尾块（避免劈裂 UTF-16 代理对），且对 `isError: true` 的超长报错同样生效。 |
 
 推荐的「高 KV Cache 命中 + Top-K 省流 + 被动结果瘦身」配置示例：
 
