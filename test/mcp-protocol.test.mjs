@@ -67,6 +67,9 @@ test('the real MCP fixture supports pagination, calls, and list-change notificat
 })
 
 test('StreamableHTTPClientTransport connects, lists tools, and calls a local MCP HTTP server', async (context) => {
+  const activeSockets = new Set()
+  const activeHandlers = new Set()
+
   const server = http.createServer(async (req, res) => {
     if (req.method !== 'POST') {
       res.writeHead(405).end()
@@ -87,12 +90,29 @@ test('StreamableHTTPClientTransport connects, lists tools, and calls a local MCP
       sessionIdGenerator: undefined,
       enableJsonResponse: true
     })
-    res.on('close', () => {
+    let cleaned = false
+    const cleanupRequest = () => {
+      if (cleaned) return
+      cleaned = true
+      clearTimeout(requestTimeout)
+      activeHandlers.delete(cleanupRequest)
       void transport.close().catch(() => {})
       void mcpServer.close().catch(() => {})
-    })
+    }
+    const requestTimeout = setTimeout(() => {
+      cleanupRequest()
+      if (!res.writableEnded) res.destroy()
+    }, 10000)
+    requestTimeout.unref?.()
+    activeHandlers.add(cleanupRequest)
+    res.once('close', cleanupRequest)
+    res.once('finish', cleanupRequest)
     await mcpServer.connect(transport)
     await transport.handleRequest(req, res)
+  })
+  server.on('connection', (socket) => {
+    activeSockets.add(socket)
+    socket.once('close', () => activeSockets.delete(socket))
   })
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -101,6 +121,8 @@ test('StreamableHTTPClientTransport connects, lists tools, and calls a local MCP
   const client = new Client({ name: 'dsh-mcp-lazy-http-test', version: '1.0.0' }, { capabilities: {} })
   context.after(async () => {
     try { await client.close() } catch {}
+    for (const cleanupRequest of [...activeHandlers]) cleanupRequest()
+    for (const socket of [...activeSockets]) socket.destroy()
     await new Promise((resolve) => server.close(resolve))
   })
 

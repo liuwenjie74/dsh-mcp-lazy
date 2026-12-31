@@ -41,10 +41,11 @@ test('v0.7.0-license: pure MITNC-1.0 LICENSE and SPDX headers are consistent', a
   const libFiles = (await readdir(new URL('../lib/', import.meta.url))).filter((name) => name.endsWith('.js'))
 
   const licenseLines = license.replace(/\r?\n$/, '').split(/\r?\n/)
-  assert.equal(licenseLines.length, 88)
   assert.equal(licenseLines[0], 'MIT + NO CLAUDE License (MITNC-1.0)')
   assert.equal(licenseLines[1], 'SPDX-License-Identifier: LicenseRef-MITNC-1.0')
   assert.match(license, /^Copyright \(c\) 2026 liuwenjie74$/m)
+  assert.match(license, /Permission is hereby granted, free of charge/)
+  assert.match(license, /NO CLAUDE/i)
   assert.doesNotMatch(license, /The Shop/)
 
   assert.equal(pkg.license, 'SEE LICENSE IN LICENSE')
@@ -169,13 +170,57 @@ test('v0.7.0-H2/M2/L1: extractConfigSecrets, cleanup redaction, outputSchema nor
     assert.doesNotMatch(combinedLogs, /env_tok_98765/);
     assert.match(combinedLogs, /\\[REDACTED\\]/);
 
-    // [M-2] 校验 supportedOutputSchema 先清洗再校验，以及 createExecutor 支持缺失 exec
-    const indexSrc = await import('node:fs/promises').then((fs) => fs.readFile(${JSON.stringify(fileURLToPath(new URL('../lib/index.js', import.meta.url)))}, 'utf8'));
-    assert.match(indexSrc, /function supportedOutputSchema\\([\\s\\S]*?normalizeInputSchema\\(candidate(?:,\\s*options)?\\)/);
-    assert.match(indexSrc, /onUse\\?\\.\\(exec\\?\\.agent\\)/);
-    assert.match(indexSrc, /signal:\\s*exec\\?\\.signal/);
-    assert.match(indexSrc, /onSuccess\\?\\.\\(exec\\?\\.agent\\)/);
-    assert.match(indexSrc, /plugin disposal failed:\\s*\\$\\{redactError\\(error, configSecrets\\)\\}/);
+    // [M-2] 运行时验证：supportedOutputSchema 先清洗 $schema 再通过 assertSupportedJsonSchema，且 createExecutor 允许省略 exec
+    const { Client } = await import('@modelcontextprotocol/client');
+    const origConnect = Client.prototype.connect;
+    const origRequest = Client.prototype.request;
+    const origClose = Client.prototype.close;
+    let capturedSignal = 'UNSET';
+    Client.prototype.connect = async () => {};
+    Client.prototype.close = async () => {};
+    Client.prototype.request = async (req, _schema, opts) => {
+      if (req.method === 'tools/list') {
+        return {
+          tools: [{
+            name: 'ping',
+            description: 'ping tool',
+            inputSchema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', properties: {} },
+            outputSchema: { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', properties: { ok: { type: 'boolean' } } }
+          }]
+        };
+      }
+      capturedSignal = opts?.signal;
+      return { content: [{ type: 'text', text: 'pong' }] };
+    };
+    const runtimeTools = new Map();
+    let runtimeCleanup;
+    const runtimeCtx = {
+      tools: {
+        register(def) { runtimeTools.set(def.name, def); return () => runtimeTools.delete(def.name); },
+        getAll: () => [...runtimeTools.values()],
+        get: (name) => runtimeTools.get(name)
+      },
+      agents: { list: () => [] },
+      logger: { info() {}, warn() {}, error() {} },
+      on() { return () => {}; },
+      effect(fn) { runtimeCleanup = fn(); }
+    };
+    try {
+      await apply(runtimeCtx, { transport: 'stdio', serverName: 'm2rt', command: process.execPath, args: [], releaseOnTurnEnd: false });
+      const actRes = await runtimeTools.get('mcp__m2rt__activate').execute({}, { agent: { id: 'a' } });
+      assert.match(actRes.content[0].text, /已激活/);
+      const pingTool = runtimeTools.get('mcp__m2rt__ping');
+      assert.ok(pingTool.output?.schema?.properties?.structuredContent, 'cleaned outputSchema should pass assertSupportedJsonSchema');
+      // 省略 exec 参数调用，验证 createExecutor 对缺失 exec 安全容错
+      const callRes = await pingTool.execute({});
+      assert.equal(callRes.content[0].text, 'pong');
+      assert.equal(capturedSignal, undefined);
+      await runtimeCleanup?.();
+    } finally {
+      Client.prototype.connect = origConnect;
+      Client.prototype.request = origRequest;
+      Client.prototype.close = origClose;
+    }
 
     console.log('h2-m2-l1 ok');
   `)

@@ -296,23 +296,60 @@ test('v0.7.3-M2: reconcileRegistrations isolates removal failures, preserves new
 })
 
 test('v0.7.3-M3-Opt2: createExecutor catch truncates huge errors and maxResultChars description matches 7:2 budget rule', async () => {
-  const indexSrc = await readFile(new URL('../lib/index.js', import.meta.url), 'utf8')
-  assert.match(indexSrc, /catch \(error\) \{\s*throw new Error\(truncateResultText\(redactError\(error, secrets\), resultOptions\.maxResultChars\)\)/)
-  assert.match(indexSrc, /maxResultChars: z\.number\(\)\.default\(0\)\.description\('[^']*省略标记计入总预算按头尾 7:2 截断/)
-
   const stdout = await runWithPeerStubs(`
     import assert from 'node:assert/strict';
-    import { Config } from ${JSON.stringify(indexUrl)};
-    import { redactError } from ${JSON.stringify(pathToFileURL(fileURLToPath(new URL('../lib/redact.js', import.meta.url))).href)};
-    import { truncateResultText } from ${JSON.stringify(pathToFileURL(fileURLToPath(new URL('../lib/result-optimizer.js', import.meta.url))).href)};
+    import { Client } from '@modelcontextprotocol/client';
+    import { Config, apply } from ${JSON.stringify(indexUrl)};
 
     const cfg = Config({ transport: 'stdio', serverName: 'demo', command: process.execPath, maxResultChars: 120 });
     assert.equal(cfg.maxResultChars, 120);
-    const hugeError = new Error('<html>' + 'E'.repeat(5000) + '</html>');
-    const out = truncateResultText(redactError(hugeError, []), 120);
-    assert.ok(out.length <= 120);
-    assert.match(out, /已省略/);
-    console.log('m3 ok');
+
+    // 运行时验证 createExecutor 捕获 client.request() 异常时按 maxResultChars 脱敏并截断
+    const origConnect = Client.prototype.connect;
+    const origRequest = Client.prototype.request;
+    const origClose = Client.prototype.close;
+    Client.prototype.connect = async () => {};
+    Client.prototype.close = async () => {};
+    Client.prototype.request = async (req) => {
+      if (req.method === 'tools/list') {
+        return { tools: [{ name: 'fail', description: 'fail tool', inputSchema: { type: 'object', properties: {} } }] };
+      }
+      throw new Error('secret_tok_abc123 ' + 'E'.repeat(5000));
+    };
+    const tools = new Map();
+    let cleanup;
+    const hostCtx = {
+      tools: {
+        register(def) { tools.set(def.name, def); return () => tools.delete(def.name); },
+        getAll: () => [...tools.values()],
+        get: (name) => tools.get(name)
+      },
+      agents: { list: () => [] },
+      logger: { info() {}, warn() {}, error() {} },
+      on() { return () => {}; },
+      effect(fn) { cleanup = fn(); }
+    };
+    try {
+      await apply(hostCtx, {
+        transport: 'stdio',
+        serverName: 'm3rt',
+        command: process.execPath,
+        args: [],
+        env: { API_TOKEN: 'secret_tok_abc123' },
+        maxResultChars: 120
+      });
+      await tools.get('mcp__m3rt__activate').execute({}, { agent: { id: 'a' } });
+      await assert.rejects(
+        () => tools.get('mcp__m3rt__fail').execute({}, { agent: { id: 'a' } }),
+        (err) => err.message.length <= 120 && /已省略/.test(err.message) && !err.message.includes('secret_tok_abc123')
+      );
+      await cleanup?.();
+      console.log('m3 ok');
+    } finally {
+      Client.prototype.connect = origConnect;
+      Client.prototype.request = origRequest;
+      Client.prototype.close = origClose;
+    }
   `)
   assert.match(stdout, /m3 ok/)
 })

@@ -6,9 +6,10 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os: [ubuntu-latest, windows-latest]
         node-version: [24]
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +18,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci --legacy-peer-deps --ignore-scripts
-      - run: npm test
       - run: node --trace-warnings --test test/*.test.mjs
       - run: npm pack --dry-run
 

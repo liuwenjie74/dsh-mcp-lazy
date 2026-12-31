@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { rmSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +12,24 @@ const routerToolName = 'mcp__router__search_and_activate'
 
 const fixture = fileURLToPath(new URL('./dynamic-mcp-server.mjs', import.meta.url))
 const tempRoot = await mkdtemp(join(tmpdir(), 'dsh-mcp-lazy-host-'))
+let tempCleaned = false
+
+function cleanupTempRootSync() {
+  if (tempCleaned) return
+  tempCleaned = true
+  try {
+    rmSync(tempRoot, { recursive: true, force: true })
+  } catch {}
+}
+
+function onTerminationSignal(signal) {
+  cleanupTempRootSync()
+  process.exitCode = signal === 'SIGINT' ? 130 : 143
+  process.exit()
+}
+
+process.once('SIGINT', onTerminationSignal)
+process.once('SIGTERM', onTerminationSignal)
 
 function createContext({
   failEffectAfterFactory = false,
@@ -624,5 +643,10 @@ try {
   await activationHonorsAbortSignal()
   console.log('plugin lifecycle ok')
 } finally {
-  await rm(tempRoot, { recursive: true, force: true })
+  process.off('SIGINT', onTerminationSignal)
+  process.off('SIGTERM', onTerminationSignal)
+  if (!tempCleaned) {
+    tempCleaned = true
+    await rm(tempRoot, { recursive: true, force: true })
+  }
 }

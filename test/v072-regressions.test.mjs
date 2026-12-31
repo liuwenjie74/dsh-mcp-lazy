@@ -409,7 +409,8 @@ test('v0.7.2-M2: result-optimizer enforces strict budget, UTF-16 surrogate safet
   // 确认 lib/index.js 仍重导出 optimizeResultText，且 empty description 被删除
   const stdout = await runWithPeerStubs(`
     import assert from 'node:assert/strict';
-    import { normalizeInputSchema, optimizeResultText } from ${JSON.stringify(indexUrl)};
+    import { Client } from '@modelcontextprotocol/client';
+    import { apply, normalizeInputSchema, optimizeResultText } from ${JSON.stringify(indexUrl)};
     assert.equal(typeof optimizeResultText, 'function');
     const compact = normalizeInputSchema({
       type: 'object',
@@ -418,15 +419,67 @@ test('v0.7.2-M2: result-optimizer enforces strict budget, UTF-16 surrogate safet
     }, { compact: true });
     assert.equal('description' in compact, false);
     assert.equal('description' in compact.properties.a, false);
-    console.log('m2 ok');
+
+    // 真实运行时验证：compactSchema 折叠顶层描述，isError: true 超长报错按 maxResultChars 截断
+    const origConnect = Client.prototype.connect;
+    const origRequest = Client.prototype.request;
+    const origClose = Client.prototype.close;
+    let callMode = 'content-error';
+    Client.prototype.connect = async () => {};
+    Client.prototype.close = async () => {};
+    Client.prototype.request = async (req) => {
+      if (req.method === 'tools/list') {
+        return {
+          tools: [{
+            name: 'boom',
+            description: '  line1 \\n\\t  line2  ',
+            inputSchema: { type: 'object', properties: {} }
+          }]
+        };
+      }
+      if (callMode === 'content-error') {
+        return { isError: true, content: [{ type: 'text', text: 'E'.repeat(1000) }] };
+      }
+      return { isError: true, toolResult: 'R'.repeat(1000) };
+    };
+    const tools = new Map();
+    let cleanup;
+    const hostCtx = {
+      tools: {
+        register(def) { tools.set(def.name, def); return () => tools.delete(def.name); },
+        getAll: () => [...tools.values()],
+        get: (name) => tools.get(name)
+      },
+      agents: { list: () => [] },
+      logger: { info() {}, warn() {}, error() {} },
+      on() { return () => {}; },
+      effect(fn) { cleanup = fn(); }
+    };
+    try {
+      await apply(hostCtx, {
+        transport: 'stdio',
+        serverName: 'm2v072',
+        command: process.execPath,
+        args: [],
+        compactSchema: true,
+        maxResultChars: 80
+      });
+      const abortCtrl = new AbortController();
+      await tools.get('mcp__m2v072__activate').execute({}, { agent: { id: 'a' }, signal: abortCtrl.signal });
+      const boomTool = tools.get('mcp__m2v072__boom');
+      assert.equal(boomTool.description, 'line1 line2');
+      await assert.rejects(() => boomTool.execute({}, {}), (err) => err.message.length <= 80 && /已省略/.test(err.message));
+      callMode = 'raw-error';
+      await assert.rejects(() => boomTool.execute({}, {}), (err) => err.message.length <= 80 && /已省略/.test(err.message));
+      await cleanup?.();
+      console.log('m2 ok');
+    } finally {
+      Client.prototype.connect = origConnect;
+      Client.prototype.request = origRequest;
+      Client.prototype.close = origClose;
+    }
   `)
   assert.match(stdout, /m2 ok/)
-
-  const indexSrc = await readFile(new URL('../lib/index.js', import.meta.url), 'utf8')
-  assert.match(indexSrc, /truncateResultText\(redactText\(rawText, secrets\), resultOptions\.maxResultChars\)/)
-  assert.match(indexSrc, /truncateResultText\(redactText\(text, secrets\), resultOptions\.maxResultChars\)/)
-  assert.match(indexSrc, /runtime\.activateResult\(exec\?\.agent, false, exec\?\.signal\)/)
-  assert.match(indexSrc, /const description = compactSchema\s*\?\s*\(tool\.description \?\? ''\)\.replace/)
 })
 
 test('v0.7.2-M3: managed server Top-K excludes control tools from denominator and appends disclosure count summary', async () => {

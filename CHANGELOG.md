@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.5
+
+- **跨平台健壮性与进程回收加固**：
+  - `[M-08]` `lib/server-runtime.js`：`closeWithTimeout()` 在关闭超时后尽力终止僵死 stdio 子进程（`transport._process?.kill()` 兼容守卫）；`createServerRuntime()` 将后台 `closeClient()` 纳入 `pendingCloses` 集合，确保 `hardClose()` / `dispose()` 有界等待收尾。
+  - `[M-10]` `lib/index.js`、`.github/workflows/test.yml`、`test/ci-workflow.test.mjs`：新增并导出 `mergeEnv()`，在 Windows 下对环境变量做大小写无关合并避免 `PATH`/`Path` 重复键；`SENSITIVE_SECRET_NAME` 补齐 `pwd`/`jwt`/`bearer`/`cert`；CI `test` job 合并重复测试执行并新增 `windows-latest` 矩阵。
+- **脱敏边界与错误递归深度加固**：
+  - `[M-13]` `lib/redact.js`：`SECRET_QUERY_PARAMS` 补齐连字符变体（`api-key`、`secret-key`、`access-key`、`auth-token`、`csrf-token`、`id-token`、`session-token`）及 `signature`、`x-goog-signature`、`x-goog-credential`、`passwd`、`pwd`、`private_key`；修正 `AggregateError.errors` 递归传入 `depth + 1` 并按 `MAX_ERROR_CAUSE_DEPTH` 截断。
+- **测试基础设施与去脆弱化重构**：
+  - `[M-17]`、`[M-18]`、`[M-19]`、`[M-20]`：增强 `test/fixtures/dsh-peer-stubs.mjs` 的 `assertSupportedJsonSchema` 结构与禁用关键字校验；为 `test/fixtures/plugin-host-harness.mjs` 临时目录补充 `SIGINT`/`SIGTERM` 清理钩子；将 `LICENSE` 硬编码行数断言与 `v070`/`v072`/`v073`/`runtime-version` 的源码正则替换为真实运行时行为测试；将 `phase2`/`v062`/`v063` 的固定 `setTimeout` 替换为事件/Promise 门控，并为 `test/mcp-protocol.test.mjs` 增加请求级超时清理与活跃连接销毁。
+- **测试**：新增 `test/v075-regressions.test.mjs`，覆盖 `M-08`、`M-10`、`M-13`、`M-17` 行为级验证。
+
 ## 0.7.4
 
 - **建连/卸载超时与句柄生命周期加固**：

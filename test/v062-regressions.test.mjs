@@ -66,11 +66,14 @@ test('high #2: discovery abort immediately rolls back caller, aborts child signa
   let discoveryStarted = createDeferred()
   let discoveryCallbacks
 
+  const logs = []
   const runtime = createServerRuntime({
-    adapter: { log: () => {}, registerTool: () => () => {} },
+    adapter: { log: (level, msg) => logs.push([level, msg]), registerTool: () => () => {} },
     config: { serverName: 'abort-disc', releaseOnTurnEnd: true, warmIdleMs: 1000, autoActivate: false },
     label: 'mcp-lazy(abort-disc)',
     reconnectAttempts: 2,
+    reconnectBaseDelayMs: 10,
+    reconnectMaxDelayMs: 20,
     createConnectedClient: async (_signal, callbacks) => {
       connectCount += 1
       discoveryCallbacks = callbacks
@@ -96,8 +99,10 @@ test('high #2: discovery abort immediately rolls back caller, aborts child signa
   assert.equal(abortedDuringDiscovery, true)
 
   discoveryCallbacks.onClose({ id: 1, close: async () => {} })
-  await new Promise((r) => setTimeout(r, 120))
+  // 若错误调度了 10ms 重连定时器，此处会立刻出现重连告警或第 2 次建连
+  await new Promise((r) => setTimeout(r, 35))
   assert.equal(connectCount, 1)
+  assert.equal(logs.some(([, msg]) => /准备有限自动重连/.test(msg)), false)
 
   const autoRes = await runtime.activateResult(undefined, true)
   assert.equal(autoRes.ok, false)

@@ -322,13 +322,18 @@ test('M-4: failed warm republish rolls back new user and restores warmTimer with
       return () => {}
     }
   }
+  let resolveClosed
+  const closed = new Promise((resolve) => { resolveClosed = resolve })
   const runtime = createServerRuntime({
     adapter,
-    config: { serverName: 'warm', releaseOnTurnEnd: true, warmIdleMs: 50, autoActivate: false },
+    config: { serverName: 'warm', releaseOnTurnEnd: true, warmIdleMs: 30, autoActivate: false },
     label: 'mcp-lazy(warm)',
     reconnectAttempts: 0,
     createConnectedClient: async () => ({
-      close: async () => { closeCount += 1 }
+      close: async () => {
+        closeCount += 1
+        resolveClosed()
+      }
     }),
     discoverDefinitions: async () => new Map([['t1', { fingerprint: 'f1', summary: { name: 't1', description: 't1' }, definition: { name: 't1' } }]])
   })
@@ -342,7 +347,13 @@ test('M-4: failed warm republish rolls back new user and restores warmTimer with
   const failedWarm = await runtime.activateResult(agent2)
   assert.equal(failedWarm.ok, false)
 
-  await new Promise((r) => setTimeout(r, 140))
+  let timer
+  await Promise.race([
+    closed,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('warm connection did not close after failed warm reactivate')), 3000)
+    })
+  ]).finally(() => clearTimeout(timer))
   assert.equal(closeCount, 1)
   await runtime.dispose()
 })

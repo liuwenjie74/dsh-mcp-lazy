@@ -201,6 +201,8 @@ test('server-runtime reconnect uses bounded exponential backoff', async () => {
   let attempts = 0
   let firstClient
   let firstCallbacks
+  let resolveReconnected
+  const reconnected = new Promise((resolve) => { resolveReconnected = resolve })
   const runtime = createServerRuntime({
     adapter: { log: () => {}, registerTool: () => () => {} },
     config: { serverName: 'backoff', releaseOnTurnEnd: true, warmIdleMs: 1000, autoActivate: false },
@@ -215,6 +217,7 @@ test('server-runtime reconnect uses bounded exponential backoff', async () => {
         firstCallbacks = callbacks
         return firstClient
       }
+      if (attempts >= 3) resolveReconnected()
       throw new Error('still down')
     },
     discoverDefinitions: async () => new Map()
@@ -222,7 +225,13 @@ test('server-runtime reconnect uses bounded exponential backoff', async () => {
 
   await runtime.activateResult({ id: 'u1' })
   firstCallbacks.onClose(firstClient)
-  await new Promise((r) => setTimeout(r, 200))
+  let timer
+  await Promise.race([
+    reconnected,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('reconnect attempts did not complete in time')), 3000)
+    })
+  ]).finally(() => clearTimeout(timer))
   assert.ok(attempts >= 3)
   await runtime.dispose()
 })
