@@ -44,7 +44,30 @@ test('v0.7.5-M08: closeWithTimeout force-kills hung stdio process and dispose aw
   assert.equal(timedOut, true)
   assert.equal(killed, true)
 
-  // 已退出进程不应再次触发 kill
+  // R-01: close() 先同步清空 _transport 后仍应通过前置快照强杀僵死子进程
+  let clearedTransportKilled = false
+  let clearedTransportTimedOut = false
+  const clientClearingTransport = {
+    _transport: {
+      _process: {
+        killed: false,
+        exitCode: null,
+        kill() { clearedTransportKilled = true }
+      }
+    },
+    close() {
+      this._transport = undefined
+      return new Promise(() => {})
+    }
+  }
+  await closeWithTimeout(clientClearingTransport, {
+    timeoutMs: 30,
+    onTimeout: () => { clearedTransportTimedOut = true }
+  })
+  assert.equal(clearedTransportTimedOut, true)
+  assert.equal(clearedTransportKilled, true)
+
+  // 已退出或已 killed 的进程不应再次触发 kill
   let exitedKilled = false
   await closeWithTimeout(
     {
@@ -60,6 +83,25 @@ test('v0.7.5-M08: closeWithTimeout force-kills hung stdio process and dispose aw
     { timeoutMs: 25 }
   )
   assert.equal(exitedKilled, false)
+
+  let alreadyKilled = false
+  await closeWithTimeout(
+    {
+      _transport: {
+        _process: {
+          killed: true,
+          exitCode: null,
+          kill() { alreadyKilled = true }
+        }
+      },
+      close() {
+        this._transport = undefined
+        return new Promise(() => {})
+      }
+    },
+    { timeoutMs: 25 }
+  )
+  assert.equal(alreadyKilled, false)
 
   // 激活失败后后台触发的 closeClient(gen) 应被 pendingCloses 追踪并由 dispose() 等待收尾
   let closeSettled = false
@@ -138,6 +180,62 @@ test('v0.7.5-M13: redactText covers extended query params and redactError bounds
     assert.ok(!redacted.includes(`val${i}secret`))
   }
   assert.ok(redacted.includes('safe=ok'))
+
+  // R-02: JSON、单层转义 JSON 与无引号 KV 均覆盖连字符变体与 passwd/pwd
+  const jsonPayload = JSON.stringify({
+    'api-key': 'v1secret',
+    'secret-key': 'v2secret',
+    'access-key': 'v3secret',
+    'auth-token': 'v4secret',
+    'csrf-token': 'v5secret',
+    'id-token': 'v6secret',
+    'session-token': 'v7secret',
+    passwd: 'v8secret',
+    pwd: 'v9secret',
+    safe: 'ok'
+  })
+  const redactedJson = redactText(jsonPayload)
+  for (let i = 1; i <= 9; i += 1) {
+    assert.ok(!redactedJson.includes(`v${i}secret`), `expected v${i}secret to be redacted in ${redactedJson}`)
+  }
+  assert.deepEqual(JSON.parse(redactedJson), {
+    'api-key': '[REDACTED]',
+    'secret-key': '[REDACTED]',
+    'access-key': '[REDACTED]',
+    'auth-token': '[REDACTED]',
+    'csrf-token': '[REDACTED]',
+    'id-token': '[REDACTED]',
+    'session-token': '[REDACTED]',
+    passwd: '[REDACTED]',
+    pwd: '[REDACTED]',
+    safe: 'ok'
+  })
+
+  const escapedJson = String.raw`{\"api-key\": \"v1secret\", \"passwd\": \"v8secret\", \"safe\": \"ok\"}`
+  const redactedEscaped = redactText(escapedJson)
+  assert.ok(!redactedEscaped.includes('v1secret'))
+  assert.ok(!redactedEscaped.includes('v8secret'))
+  assert.ok(redactedEscaped.includes(String.raw`\"api-key\": \"[REDACTED]\"`))
+  assert.ok(redactedEscaped.includes(String.raw`\"passwd\": \"[REDACTED]\"`))
+  assert.ok(redactedEscaped.includes(String.raw`\"safe\": \"ok\"`))
+
+  // 空格分隔的无引号 KV：确保命中 step 5 的 UNQUOTED_KV_SECRET_RE 而非 query 规则
+  const kvPayload = 'api-key=v1secret secret-key=v2secret access-key=v3secret auth-token=v4secret csrf-token=v5secret id-token=v6secret session-token=v7secret passwd=v8secret pwd=v9secret safe=ok'
+  const redactedKv = redactText(kvPayload)
+  for (let i = 1; i <= 9; i += 1) {
+    assert.ok(!redactedKv.includes(`v${i}secret`), `expected v${i}secret to be redacted in ${redactedKv}`)
+  }
+  for (const key of ['api-key', 'secret-key', 'access-key', 'auth-token', 'csrf-token', 'id-token', 'session-token', 'passwd', 'pwd']) {
+    assert.ok(redactedKv.includes(`${key}: [REDACTED]`), `expected ${key}: [REDACTED] in ${redactedKv}`)
+  }
+  assert.ok(redactedKv.includes('safe=ok'))
+  // & 分隔无引号 KV 同样全部脱敏且保留 safe=ok
+  const ampKv = redactText('api-key=v1secret&secret-key=v2secret&passwd=v8secret&pwd=v9secret&safe=ok')
+  assert.ok(!ampKv.includes('v1secret') && !ampKv.includes('v2secret') && !ampKv.includes('v8secret') && !ampKv.includes('v9secret'))
+  assert.ok(ampKv.includes('safe=ok'))
+  // 幂等性：再次脱敏不破坏已脱敏占位符
+  assert.equal(redactText(redactedKv), redactedKv)
+  assert.equal(redactText(ampKv), ampKv)
 
   // 深度嵌套 AggregateError 应在 MAX_ERROR_CAUSE_DEPTH 处安全止步
   let nested = new Error('leaf secret_deep_val')

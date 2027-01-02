@@ -6,7 +6,7 @@
 
 一句话说明它的用途：**MCP 装得越多，模型每轮都要读取的工具说明就越多；这个插件会先把暂时用不到的工具说明藏起来，需要时再加载，从而减少 Token 消耗。**
 
-当前版本：`0.8.0`
+当前版本：`0.8.1`
 
 ## 它解决了什么问题
 
@@ -32,7 +32,7 @@ dsh plugin --profile web add dsh-mcp-lazy
 若使用本地打包的 `.tgz` 离线安装：
 
 ```sh
-dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.8.0.tgz
+dsh plugin --profile web add ./dist/dsh-mcp-lazy-0.8.1.tgz
 ```
 
 安装后重启 DSH 即可。插件会自动发现已经安装的兼容 MCP，不需要逐个填写 MCP 地址、请求头或密钥。

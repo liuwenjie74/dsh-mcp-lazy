@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1
+
+- **复扫边界微瑕收口**：
+  - `[R-01]` `lib/server-runtime.js`：`closeWithTimeout()` 在调用 `target.close()` 前同步快照 `transport` 与子进程引用，防止 `client.close()` 同步置空 `_transport` 后超时强杀失效。
+  - `[R-02]` `lib/redact.js`：`SENSITIVE_FIELD_NAMES` 与 `SENSITIVE_KV_FIELD_NAMES` 同步补齐 `api-key`、`secret-key`、`access-key`、`auth-token`、`csrf-token`、`id-token`、`session-token`、`passwd`、`pwd`，与 `SECRET_QUERY_PARAMS` 保持完全一致。
+- **测试**：在 `test/v075-regressions.test.mjs` 补齐 `R-01` 与 `R-02` 的回归断言（同步清空 `_transport` 超时强杀，以及 JSON、单层转义 JSON、无引号 KV 全变体脱敏与幂等性校验）。
+
 ## 0.8.0
 
 - **多文本块共享总字符预算（`M-09`）**：
